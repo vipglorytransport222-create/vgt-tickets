@@ -107,7 +107,29 @@
     letter-spacing:.05em; text-transform:uppercase; background:var(--gold); color:#241a12;
     border-radius:var(--radius); padding:12px 16px; box-shadow:var(--shadow); font-variant-numeric:tabular-nums;
   }
-  .today-stats{display:flex; gap:18px;}
+  .today-stats{display:flex; gap:18px; flex-wrap:wrap;}
+  /* bus chips: the top "view" row and the pickup section's bus buttons */
+  .bus-chips{ display:flex; flex-wrap:wrap; gap:8px; }
+  .bus-chip{
+    padding:9px 16px; border-radius:999px; border:2px solid var(--border); background:var(--surface);
+    color:var(--ink); font-family:'Oswald',sans-serif; font-weight:700; letter-spacing:.03em;
+    text-transform:uppercase; font-size:.85rem; cursor:pointer; box-shadow:var(--shadow);
+  }
+  .bus-chip:hover{ border-color:var(--gold); }
+  .bus-chip.on{ background:var(--red); color:#fdf3e4; border-color:var(--red); }
+  .top-bus-row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .top-bus-label{ font-size:.72rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-weight:700; }
+  .pk-free-seats{ display:flex; flex-direction:column; gap:6px; margin:0 0 10px; }
+  .pk-free-line{
+    display:block; width:100%; text-align:left; background:var(--surface-2); border:1px solid var(--border);
+    border-radius:8px; padding:8px 12px; font-size:.82rem; font-weight:600; color:var(--ink);
+    font-variant-numeric:tabular-nums; cursor:pointer;
+  }
+  .pk-free-line:hover{ border-color:var(--red); }
+  .pk-free-line.is-full{ color:var(--red); }
+  .pk-free-line:disabled{ cursor:default; opacity:.8; }
+  .pk-free-line:disabled:hover{ border-color:var(--border); }
+  .ds-bus-row{ display:flex; align-items:center; gap:8px; margin:10px 0 0; flex-wrap:wrap; }
   .stat{text-align:right;}
   .stat-num{font-family:'Oswald'; font-size:1.3rem; font-weight:600; font-variant-numeric:tabular-nums;}
   .stat-label{font-size:.68rem; text-transform:uppercase; letter-spacing:.06em; opacity:.85;}
@@ -479,6 +501,14 @@
     border-radius:5px; padding:2px 6px; font-size:.56rem; font-weight:700; letter-spacing:.03em;
     text-transform:uppercase; white-space:nowrap; flex-shrink:0;
   }
+  .t-head.tt{ padding:1px 10px 3px; align-items:flex-start; }
+  .t-head.tt .t-head-badge, .t-head.tt .t-head-text{ margin-top:2px; }
+  .t-head-right{ margin-left:auto; display:flex; flex-direction:column; align-items:stretch; gap:2px; margin-top:-1px; flex-shrink:0; }
+  .t-head-right .t-bus-tag{ margin-left:0; text-align:center; }
+  .t-time-tag{ display:inline-block; margin-top:1px; background:rgba(253,243,228,.18); border:1px solid rgba(253,243,228,.55); color:#fdf3e4; border-radius:6px; padding:4.5px 6px 1.5px; font-size:.64rem; font-weight:700; letter-spacing:.02em; white-space:nowrap; line-height:1.15; }
+  .t-plain{ color:#fdf3e4; font-size:.62rem; letter-spacing:.12em; text-align:center; font-weight:600; text-transform:uppercase; }
+  .t-route.tt{ font-size:.84rem; line-height:1; padding:0 6px; }
+  .t-num.tt{ font-size:.56rem; line-height:1.05; padding-bottom:0; }
   .t-route{ text-align:center; font-family:'Oswald'; font-weight:600; font-size:.92rem; padding:2px 6px 1px; letter-spacing:.03em; line-height:1.1;}
   .t-num{ text-align:center; font-size:.6rem; color:#6b4a2c; padding-bottom:1px; font-variant-numeric:tabular-nums; letter-spacing:.05em;}
   .t-rows{ border-top:1px dashed var(--cream-line); }
@@ -675,6 +705,8 @@
     #printArea .t-head-badge{ background:#fff; }
     #printArea .t-head-text .t-label{ opacity:.85; }
     #printArea .t-bus-tag{ background:#fff; border:1px solid #000; color:#000; }
+    #printArea .t-time-tag{ background:#fff; border:1px solid #000; color:#000; }
+    #printArea .t-plain{ color:#fff; }
     #printArea .t-num{ color:#000; }
     #printArea .t-rows{ border-top:1px dashed #000; }
     #printArea .t-row{ border-bottom:1px dashed #000; }
@@ -865,6 +897,10 @@
         <div class="stat-label">Tickets today</div>
       </div>
       <div class="stat">
+        <div class="stat-num" id="todayTravellers">0</div>
+        <div class="stat-label">Travellers</div>
+      </div>
+      <div class="stat">
         <div class="stat-num" id="todayTotal">GH₵0</div>
         <div class="stat-label">Collected</div>
       </div>
@@ -964,6 +1000,7 @@
           <input id="daySummaryDate" type="date">
         </label>
       </div>
+      <div class="bus-chips" id="daySummaryBusButtons" style="margin-bottom:10px;"></div>
       <div class="modal-body" id="daySummaryModalBody"></div>
       <div class="modal-actions">
         <button type="button" class="modal-btn modal-btn-cancel" id="daySummaryPrintBtn">🖨 Print</button>
@@ -986,6 +1023,11 @@
         <button type="button" class="modal-btn modal-btn-danger" id="findModalClose">Close</button>
       </div>
     </div>
+  </div>
+
+  <div class="top-bus-row" id="topBusRowWrap">
+    <span class="top-bus-label">Showing</span>
+    <div class="bus-chips" id="topBusRow"></div>
   </div>
 
   <div class="active-bus-banner" id="activeBusBanner"></div>
@@ -1081,8 +1123,10 @@
     <p class="form-error" id="pickupError"></p>
     <div class="pickup-filter-row">
       <span class="pickup-filter-label">View</span>
-      <select id="pickupBusFilter" class="pickup-bus-select"></select>
+      <select id="pickupBusFilter" class="pickup-bus-select" style="display:none" aria-hidden="true" tabindex="-1"></select>
+      <div class="bus-chips" id="pickupBusButtons"></div>
     </div>
+    <div class="pk-free-seats" id="pickupFreeSeats"></div>
     <div class="pickup-list" id="pickupList"></div>
     <div class="pickup-total">
       <span id="pickupTotalLabel">Total to pick up today</span>
@@ -1162,8 +1206,8 @@
   // CSV export, reset — is scoped to whichever route is currently active,
   // so Kumasi's and Accra's seats/money never mix.
   var ROUTES = {
-    kumasi: { label: "Aboi → Kumasi", from: "ABOI", to: "KUMASI", fare: 140 },
-    accra:  { label: "Aboi → Accra",  from: "ABOI", to: "ACCRA",  fare: 220 }
+    kumasi: { label: "Aboi → Kumasi", from: "ABOI", to: "KUMASI", fare: 140, departTime: "5:30pm" },
+    accra:  { label: "Aboi → Accra",  from: "ABOI", to: "ACCRA",  fare: 220, departTime: "4:00pm" }
   };
   var currentRoute = "kumasi"; // Kumasi always opens first, every time the app loads.
   var CONTACT = "0542 296 884 / 0592 093 907";
@@ -1268,6 +1312,15 @@
   var logSentFooter = document.getElementById("logSentFooter");
   var logSentInfo = document.getElementById("logSentInfo");
   var todayCount = document.getElementById("todayCount");
+  var todayTravellers = document.getElementById("todayTravellers");
+  var topBusRow = document.getElementById("topBusRow");
+  var pickupBusButtons = document.getElementById("pickupBusButtons");
+  var pickupFreeSeats = document.getElementById("pickupFreeSeats");
+  var pkFreeExpanded = {}; // slot -> true when that bus's free-seat line is expanded
+  // What the top "Showing" row is set to: "all" (every bus, view only) or a
+  // bus index as a string. Picking a bus there also moves the Issue-ticket
+  // bus (full access); changing the Issue-ticket bus moves this row too.
+  var topBusView = "all";
   var todayTotal = document.getElementById("todayTotal");
   var todayNotPaid = document.getElementById("todayNotPaid");
   var todaySent = document.getElementById("todaySent");
@@ -1281,6 +1334,8 @@
   var daySummaryModalClose = document.getElementById("daySummaryModalClose");
   var daySummaryDate = document.getElementById("daySummaryDate");
   var daySummaryPrintBtn = document.getElementById("daySummaryPrintBtn");
+  var daySummaryBusButtons = document.getElementById("daySummaryBusButtons");
+  var daySummaryBus = "all"; // "all" or a bus index as a string
   var findPassengerBtn = document.getElementById("findPassengerBtn");
   var findModalOverlay = document.getElementById("findModalOverlay");
   var findQuery = document.getElementById("findQuery");
@@ -1374,7 +1429,8 @@
   // that problem.
   var AUTH_KEY = "vgt_auth_mode_v1";
   var AUTH_ACTIVITY_KEY = "vgt_auth_last_active_v1";
-  var AUTH_IDLE_LIMIT_MS = 5 * 60 * 1000; // 5 minutes of inactivity -> logged out
+  var AUTH_IDLE_LIMIT_MS = 30 * 60 * 1000; // 30 minutes of inactivity -> fully logged out
+  var SELLER_IDLE_LIMIT_MS = 10 * 60 * 1000; // 10 minutes of inactivity -> seller signed out (app stays logged in)
   var appEl = document.querySelector(".app");
   var entryPanel = document.querySelector(".entry-panel");
   var pickupAddEl = document.querySelector(".pickup-add");
@@ -1857,7 +1913,7 @@
     if(appEl) appEl.style.display = "";
   }
   function openLoginPage(allowBack){
-    loginError.textContent = authExpiredOnLoad ? "You were logged out after a few minutes of inactivity. Please log in again." : "";
+    loginError.textContent = authExpiredOnLoad ? "You were logged out after 30 minutes of inactivity. Please log in again." : "";
     authExpiredOnLoad = false;
     guestError.textContent = "";
     loginUser.value = "";
@@ -1967,13 +2023,14 @@
   // "Sign out" only clears WHO's selling, not the app's own login — the
   // device stays on the ticket counter's full access, and the "Who's
   // selling?" screen comes straight back up for the next person.
+  function signOutSeller(){
+    currentSeller = null;
+    saveCurrentSeller();
+    applyAuthMode();
+    updateGateVisibility();
+  }
   if(signOutSellerBtn){
-    signOutSellerBtn.addEventListener("click", function(){
-      currentSeller = null;
-      saveCurrentSeller();
-      applyAuthMode();
-      updateGateVisibility();
-    });
+    signOutSellerBtn.addEventListener("click", signOutSeller);
   }
 
   // ---- auto logout after a few minutes of inactivity ----
@@ -1999,8 +2056,14 @@
     if(!authMode) return;
     try{
       var last = Number(localStorage.getItem(AUTH_ACTIVITY_KEY) || 0);
-      if(!last || (Date.now() - last) > AUTH_IDLE_LIMIT_MS){
+      var idleFor = Date.now() - last;
+      if(!last || idleFor > AUTH_IDLE_LIMIT_MS){
         logOut("idle");
+      } else if(authMode === "full" && currentSeller && idleFor > SELLER_IDLE_LIMIT_MS){
+        // Idle for 10 minutes: just sign the seller out (back to the "Who's
+        // selling?" screen). The device stays logged in; the 30-minute
+        // clock keeps counting from the same last-activity time.
+        signOutSeller();
       }
     }catch(e){}
   }
@@ -2294,6 +2357,8 @@
     updatePickupBusHint();
     if(typeof pickupBusFilter !== "undefined" && pickupBusFilter) renderPickupBusFilter(pkDate.value || todayStr());
     if(mfBus && mfDate){ renderMfBusSelect(mfDate.value || todayStr()); refreshManifestDriverDefault(); }
+    renderTopBusRow();
+    renderPickupFreeSeats();
   }
 
   // Guest mode has no local pickup entries of its own — the "Pickup
@@ -2313,6 +2378,7 @@
         busSlot: r.busSlot,
         seatNo: r.seat == null ? "" : String(r.seat),
         phone: (r.phone && r.phone !== "-") ? r.phone : "",
+        fare: Number(r.fare) || 0,
         paid: r.paidStatus === "Sent"
       };
     });
@@ -2653,6 +2719,19 @@
     var cap = getCapacityFor(day, slot);
     if(!cap) return null;
     var free = [];
+    if(isGuest()){
+      // A guest's phone has no local sales — the seats already taken come
+      // from the rows read live from the Sheet.
+      var entry = getCacheEntry(currentRoute, day);
+      var taken = {};
+      if(entry.state === "ready"){
+        entry.rows.forEach(function(r){
+          if(r.busSlot === slot && r.seat != null) taken[String(r.seat).trim()] = true;
+        });
+      }
+      for(var g = 1; g <= cap; g++){ if(!taken[String(g)]) free.push(g); }
+      return free;
+    }
     for(var n = 1; n <= cap; n++){
       if(!seatTakenBy(day, String(n), null, slot)) free.push(n);
     }
@@ -2782,6 +2861,10 @@
     updateActiveBusBanner(day, idx, list);
     syncOtherBusControls(day, idx, list);
     refreshPickupSeatSuggestion();
+    // Changing the Issue-ticket bus moves the top "Showing" row with it.
+    topBusView = String(idx);
+    renderTopBusRow();
+    renderStats();
   }
 
   function updateActiveBusBanner(day, idx, list){
@@ -2819,6 +2902,56 @@
     }
   }
 
+  // ---- top "Showing" row: All buses / First bus / Second bus ... ----
+  function topSlotFilter(){
+    if(topBusView === "all") return null;
+    var n = parseInt(topBusView, 10);
+    return isNaN(n) ? null : n;
+  }
+  function renderTopBusRow(){
+    if(!topBusRow) return;
+    var day = fDate.value || todayStr();
+    var list = ensureBusesForDate(day);
+    var n = parseInt(topBusView, 10);
+    if(topBusView !== "all" && !(n >= 0 && n < list.length)) topBusView = "all";
+    var html = '<button type="button" class="bus-chip' + (topBusView === "all" ? ' on' : '') + '" data-bus="all">All buses</button>';
+    html += list.map(function(plate, i){
+      return '<button type="button" class="bus-chip' + (String(i) === topBusView ? ' on' : '') + '" data-bus="' + i + '">' + escapeHtml(ordinalBus(i + 1)) + '</button>';
+    }).join("");
+    topBusRow.innerHTML = html;
+  }
+  // Pushes the chosen view into the sections that have their own bus
+  // control (All travellers log, Pickup points), whatever date they're on.
+  function applyBusViewToSections(val){
+    var logDay = logDate.value || todayStr();
+    renderLogBusSelect(logDay);
+    logBusSelect.value = val;
+    var pkDay = pkDate.value || todayStr();
+    renderPickupBusFilter(pkDay);
+    pickupBusFilter.value = val;
+    renderLog();
+    renderPickups();
+  }
+  function setTopBus(val){
+    topBusView = val;
+    if(val !== "all" && !isGuest()){
+      // Full access: the Issue-ticket bus moves with this row. (Guests have
+      // no Issue-ticket area, so for them this row is the only main control.)
+      switchToSlot(fDate.value || todayStr(), parseInt(val, 10));
+      topBusView = val;
+    }
+    applyBusViewToSections(val);
+    renderTopBusRow();
+    renderStats();
+  }
+  if(topBusRow){
+    topBusRow.addEventListener("click", function(e){
+      var btn = e.target.closest ? e.target.closest("button[data-bus]") : null;
+      if(!btn) return;
+      setTopBus(btn.getAttribute("data-bus"));
+    });
+  }
+
   var lastTicket = null;
 
   function fmtMoney(n){
@@ -2841,6 +2974,30 @@
       }
     }
     return out;
+  }
+  // Capital letter at the start of every word in a person's name, rest
+  // lower-case — so nobody needs Caps Lock, and an ALL-CAPS name typed by
+  // mistake is fixed too. Letters after a hyphen or apostrophe count as a
+  // new word start (Ama-Serwaa, O'Neil).
+  function titleCaseName(str){
+    return String(str == null ? "" : str).toLowerCase().replace(/(^|[\s\-'’.])([^\s\-'’.])/g, function(m, sep, ch){
+      return sep + ch.toUpperCase();
+    });
+  }
+  function wireNameCaps(el){
+    if(!el) return;
+    el.setAttribute("autocapitalize", "words");
+    function fix(){
+      var v = el.value, f = titleCaseName(v);
+      if(f === v) return;
+      var pos = null;
+      try{ pos = el.selectionStart; }catch(e){}
+      el.value = f; // same length, so the cursor can go back where it was
+      try{ if(pos !== null) el.setSelectionRange(pos, pos); }catch(e){}
+    }
+    el.addEventListener("input", function(e){ if(!e.isComposing) fix(); });
+    el.addEventListener("change", fix);
+    el.addEventListener("blur", fix);
   }
   function wireBusFormatting(el){
     el.addEventListener("input", function(){
@@ -2924,8 +3081,18 @@
 
   function ticketMarkup(t){
     var busTag = (typeof t.busSlot === "number") ? ordinalShort(t.busSlot + 1) + " Bus" : "";
+    // Departure time comes from the ticket's route (Kumasi 5:30pm, Accra
+    // 4:00pm), so reprinted old tickets show it too.
+    var departTime = (ROUTES[t.route] && ROUTES[t.route].departTime) || "";
+    var tt = departTime ? " tt" : "";
+    var headTextHtml = departTime
+      ? '<div class="t-head-text"><div class="t-brand">VIP Glory Transport</div><div class="t-time-tag">TIME ' + escapeHtml(departTime) + '</div></div>'
+      : '<div class="t-head-text"><div class="t-brand">VIP Glory Transport</div><div class="t-label">Ticket</div></div>';
+    var headRightHtml = departTime
+      ? '<div class="t-head-right">' + (busTag ? '<div class="t-bus-tag">' + escapeHtml(busTag) + '</div>' : '') + '<div class="t-plain">Ticket</div></div>'
+      : (busTag ? '<div class="t-bus-tag">' + escapeHtml(busTag) + '</div>' : '');
     return (
-      '<div class="t-head">' +
+      '<div class="t-head' + tt + '">' +
         '<div class="t-head-badge">' +
           '<svg width="18" height="18" viewBox="0 0 24 24" fill="none">' +
             '<rect x="2" y="6" width="20" height="11" rx="2.5" fill="#b3221d"/>' +
@@ -2935,11 +3102,11 @@
             '<circle cx="6.5" cy="18" r="2" fill="#241a12"/><circle cx="17.5" cy="18" r="2" fill="#241a12"/>' +
           '</svg>' +
         '</div>' +
-        '<div class="t-head-text"><div class="t-brand">VIP Glory Transport</div><div class="t-label">Ticket</div></div>' +
-        (busTag ? '<div class="t-bus-tag">' + escapeHtml(busTag) + '</div>' : '') +
+        headTextHtml +
+        headRightHtml +
       '</div>' +
-      '<div class="t-route">' + t.from + '  →  ' + t.to + '</div>' +
-      '<div class="t-num">' + t.ticketNo + '</div>' +
+      '<div class="t-route' + tt + '">' + t.from + '  →  ' + t.to + '</div>' +
+      '<div class="t-num' + tt + '">' + t.ticketNo + '</div>' +
       '<div class="t-rows">' +
         row("Passenger", t.name) +
         row("Date", fmtDateSlash(t.date)) +
@@ -2985,6 +3152,14 @@
     ".t-head-text .t-brand{font-family:'Oswald',sans-serif; font-weight:700; font-size:.78rem; letter-spacing:.03em; line-height:1.1;}" +
     ".t-head-text .t-label{font-size:.56rem; letter-spacing:.1em; text-transform:uppercase; opacity:.85; line-height:1.1;}" +
     ".t-bus-tag{margin-left:auto; background:#fff; border:1px solid #000; color:#000; border-radius:5px; padding:2px 6px; font-size:.56rem; font-weight:700; letter-spacing:.03em; text-transform:uppercase; white-space:nowrap; flex-shrink:0;}" +
+    ".t-head.tt{ padding:1px 10px 3px; align-items:flex-start; }" +
+    ".t-head.tt .t-head-badge, .t-head.tt .t-head-text{ margin-top:2px; }" +
+    ".t-head-right{ margin-left:auto; display:flex; flex-direction:column; align-items:stretch; gap:2px; margin-top:-1px; flex-shrink:0; }" +
+    ".t-head-right .t-bus-tag{ margin-left:0; text-align:center; }" +
+    ".t-time-tag{ display:inline-block; margin-top:1px; background:#fff; border:1px solid #000; color:#000; border-radius:6px; padding:4.5px 6px 1.5px; font-size:.64rem; font-weight:700; letter-spacing:.02em; white-space:nowrap; line-height:1.15; }" +
+    ".t-plain{ color:#fff; font-size:.62rem; letter-spacing:.12em; text-align:center; font-weight:600; text-transform:uppercase; }" +
+    ".t-route.tt{ font-size:.84rem; line-height:1; padding:0 6px; }" +
+    ".t-num.tt{ font-size:.56rem; line-height:1.05; padding-bottom:0; }" +
     ".t-route{ text-align:center; font-family:'Oswald',sans-serif; font-weight:600; font-size:.92rem; padding:2px 6px 1px; letter-spacing:.03em; line-height:1.1;}" +
     ".t-num{ text-align:center; font-size:.6rem; color:#000; padding-bottom:1px; font-variant-numeric:tabular-nums; letter-spacing:.05em;}" +
     ".t-rows{ border-top:1px dashed #000; }" +
@@ -3101,36 +3276,48 @@
     printBtn.disabled = false;
   }
 
+  // The top tiles always describe TODAY. When the top "Showing" row is on a
+  // specific bus they describe just that bus; on "All buses" they add every
+  // bus up. Pickup riders count as travellers, and pickup money that was
+  // sent by mobile money counts toward "Sent" (it never reaches the till).
   function renderStats(){
     var today = todayStr();
+    var f = topSlotFilter();
+    function inView(slot){ return f === null || slot === f; }
+    function sumFare(list){ return list.reduce(function(sum, x){ return sum + (Number(x.fare) || 0); }, 0); }
     if(isGuest()){
       var entry = getCacheEntry(currentRoute, today);
       if(entry.state === "idle") triggerRemoteFetch(currentRoute, today);
       if(entry.state !== "ready"){
-        todayCount.textContent = entry.state === "error" ? "—" : "…";
-        todayTotal.textContent = entry.state === "error" ? "—" : "…";
-        todayNotPaid.textContent = entry.state === "error" ? "—" : "…";
-        todaySent.textContent = entry.state === "error" ? "—" : "…";
+        var dash = entry.state === "error" ? "—" : "…";
+        todayCount.textContent = dash; todayTravellers.textContent = dash;
+        todayTotal.textContent = dash; todayNotPaid.textContent = dash;
+        todaySent.textContent = dash; pickupStatTotal.textContent = dash;
         return;
       }
-      var ticketRows = entry.rows.filter(function(r){ return r.type !== "Pickup"; });
-      todayCount.textContent = String(ticketRows.length);
-      todayTotal.textContent = fmtMoney(ticketRows.filter(function(r){ return r.paidStatus === "Paid"; })
-        .reduce(function(s,r){ return s + (Number(r.fare) || 0); }, 0));
-      todayNotPaid.textContent = fmtMoney(ticketRows.filter(function(r){ return r.paidStatus === "Not paid"; })
-        .reduce(function(s,r){ return s + (Number(r.fare) || 0); }, 0));
-      todaySent.textContent = fmtMoney(ticketRows.filter(function(r){ return r.paidStatus === "Sent"; })
-        .reduce(function(s,r){ return s + (Number(r.fare) || 0); }, 0));
+      var gRows = entry.rows.filter(function(r){ return inView(r.busSlot); });
+      var gTickets = gRows.filter(function(r){ return r.type !== "Pickup"; });
+      var gPickups = gRows.filter(function(r){ return r.type === "Pickup"; });
+      todayCount.textContent = String(gTickets.length);
+      todayTravellers.textContent = String(gTickets.length + gPickups.length);
+      todayTotal.textContent = fmtMoney(sumFare(gTickets.filter(function(r){ return r.paidStatus === "Paid"; })));
+      todayNotPaid.textContent = fmtMoney(sumFare(gTickets.filter(function(r){ return r.paidStatus === "Not paid"; })));
+      todaySent.textContent = fmtMoney(
+        sumFare(gTickets.filter(function(r){ return r.paidStatus === "Sent"; })) +
+        sumFare(gPickups.filter(function(r){ return r.paidStatus === "Sent"; })));
+      pickupStatTotal.textContent = String(gPickups.length);
       return;
     }
-    var todays = data.tickets.filter(function(t){ return t.date === today && t.route === currentRoute; });
+    var todays = data.tickets.filter(function(t){ return t.date === today && t.route === currentRoute && inView(t.busSlot); });
+    var todaysPk = pickupsForDate(today).filter(function(p){ return inView(p.busSlot); });
     todayCount.textContent = String(todays.length);
-    todayTotal.textContent = fmtMoney(todays.filter(function(t){ return t.paid !== false && !t.moneySent; })
-      .reduce(function(s,t){ return s + Number(t.fare||0); }, 0));
-    todayNotPaid.textContent = fmtMoney(todays.filter(function(t){ return t.paid === false; })
-      .reduce(function(s,t){ return s + Number(t.fare||0); }, 0));
-    todaySent.textContent = fmtMoney(todays.filter(function(t){ return t.moneySent; })
-      .reduce(function(s,t){ return s + Number(t.fare||0); }, 0));
+    todayTravellers.textContent = String(todays.length + todaysPk.length);
+    todayTotal.textContent = fmtMoney(sumFare(todays.filter(function(t){ return t.paid !== false && !t.moneySent; })));
+    todayNotPaid.textContent = fmtMoney(sumFare(todays.filter(function(t){ return t.paid === false; })));
+    todaySent.textContent = fmtMoney(
+      sumFare(todays.filter(function(t){ return t.moneySent; })) +
+      sumFare(todaysPk.filter(function(p){ return p.paid; })));
+    pickupStatTotal.textContent = String(todaysPk.length);
   }
 
   // ---- Stats modal ----
@@ -3259,40 +3446,68 @@
   // Sheet (see cancelTicket_ in the Apps Script) — there is no surviving
   // record of it anywhere, so a "cancelled today" count isn't included
   // here; the data to support it simply doesn't exist.
-  function computeDaySummary(day){
-    var todaysTickets = data.tickets.filter(function(t){ return t.date === day && t.route === currentRoute; });
-    var todaysPickups = pickupsForDate(day);
-    var notPaid = todaysTickets.filter(function(t){ return t.paid === false; })
-      .reduce(function(s,t){ return s + Number(t.fare||0); }, 0);
-    var sent = todaysTickets.filter(function(t){ return t.moneySent; })
-      .reduce(function(s,t){ return s + Number(t.fare||0); }, 0);
-    var pickupPaidTotal = todaysPickups.filter(function(p){ return p.paid; })
-      .reduce(function(s,p){ return s + Number(p.fare||0); }, 0);
+  function computeDaySummary(day, slot){
+    var only = (typeof slot === "number") ? slot : null; // null = every bus
+    function inView(sl){ return only === null || sl === only; }
+    var todaysTickets = data.tickets.filter(function(t){ return t.date === day && t.route === currentRoute && inView(t.busSlot); });
+    var todaysPickups = pickupsForDate(day).filter(function(p){ return inView(p.busSlot); });
+    function sumFare(list){ return list.reduce(function(s2, x){ return s2 + Number(x.fare || 0); }, 0); }
+    var notPaid = sumFare(todaysTickets.filter(function(t){ return t.paid === false; }));
+    var sentTicketList = todaysTickets.filter(function(t){ return t.moneySent; });
+    var sentPickupList = todaysPickups.filter(function(p){ return p.paid; });
+    var sentTickets = sumFare(sentTicketList);
+    var pickupPaidTotal = sumFare(sentPickupList);
     var buses = ensureBusesForDate(day);
-    var perBus = buses.map(function(plate, slot){
-      var busTickets = todaysTickets.filter(function(t){ return t.busSlot === slot; });
-      var busPickups = todaysPickups.filter(function(p){ return p.busSlot === slot; });
-      return {
-        label: ordinalBus(slot + 1) + (plate ? " — " + plate : ""),
+    var perBus = [];
+    buses.forEach(function(plate, sl){
+      if(!inView(sl)) return;
+      var busTickets = data.tickets.filter(function(t){ return t.date === day && t.route === currentRoute && t.busSlot === sl; });
+      var busPickups = pickupsForDate(day).filter(function(p){ return p.busSlot === sl; });
+      perBus.push({
+        label: ordinalBus(sl + 1) + (plate ? " — " + plate : ""),
         seats: busTickets.length + busPickups.length,
         collected: collectedTotal(busTickets)
-      };
+      });
     });
+    var busLabel = "";
+    if(only !== null){
+      busLabel = ordinalBus(only + 1) + (buses[only] ? " — " + buses[only] : "");
+    }
     return {
       day: day,
+      busLabel: busLabel,
       ticketCount: todaysTickets.length,
       pickupCount: todaysPickups.length,
       collected: collectedTotal(todaysTickets),
       notPaid: notPaid,
-      sent: sent,
+      // Sent = tickets AND pickup riders paid by mobile money: the total
+      // to collect from him.
+      sent: sentTickets + pickupPaidTotal,
+      sentTickets: sentTickets,
+      sentTicketCount: sentTicketList.length,
       pickupPaidTotal: pickupPaidTotal,
+      pickupPaidCount: sentPickupList.length,
       perBus: perBus
     };
   }
 
+  function daySummarySlot(){
+    return daySummaryBus === "all" ? undefined : parseInt(daySummaryBus, 10);
+  }
+  function renderDaySummaryBusButtons(day){
+    var list = ensureBusesForDate(day);
+    var n = parseInt(daySummaryBus, 10);
+    if(daySummaryBus !== "all" && !(n >= 0 && n < list.length)) daySummaryBus = "all";
+    daySummaryBusButtons.innerHTML = '<button type="button" class="bus-chip' + (daySummaryBus === "all" ? ' on' : '') + '" data-bus="all">All buses</button>' +
+      list.map(function(plate, i){
+        return '<button type="button" class="bus-chip' + (String(i) === daySummaryBus ? ' on' : '') + '" data-bus="' + i + '">' + escapeHtml(ordinalBus(i + 1)) + '</button>';
+      }).join("");
+  }
+
   function renderDaySummaryModal(){
     var day = daySummaryDate.value || todayStr();
-    var s = computeDaySummary(day);
+    renderDaySummaryBusButtons(day);
+    var s = computeDaySummary(day, daySummarySlot());
     var routeLabel = (ROUTES[currentRoute] && ROUTES[currentRoute].label) || currentRoute;
     var perBusHtml = s.perBus.length
       ? s.perBus.map(function(b){
@@ -3306,7 +3521,7 @@
 
     daySummaryModalBody.innerHTML =
       '<div class="stats-section">' +
-        '<h3>' + escapeHtml(routeLabel) + ' — ' + fmtDateSlash(day) + '</h3>' +
+        '<h3>' + escapeHtml(routeLabel) + ' — ' + fmtDateSlash(day) + (s.busLabel ? ' — ' + escapeHtml(s.busLabel) : '') + '</h3>' +
         '<div class="stats-cards">' +
           '<div class="stats-card"><div class="stats-num">' + s.ticketCount + '</div><div class="stats-label">Tickets sold</div></div>' +
           '<div class="stats-card"><div class="stats-num">' + s.pickupCount + '</div><div class="stats-label">Pickup riders</div></div>' +
@@ -3319,17 +3534,21 @@
           '<div class="stats-card"><div class="stats-num">' + fmtMoney(s.notPaid) + '</div><div class="stats-label">Not paid</div></div>' +
         '</div>' +
       '</div>' +
-      (s.pickupPaidTotal > 0
-        ? '<p class="hint">Pickup points: ' + fmtMoney(s.pickupPaidTotal) + ' sent by mobile money — not counted in Collected above, since that money never passes through the counter.</p>'
+      (s.sent > 0
+        ? '<p class="hint">Sent is money already paid by mobile money, so it never passes through the counter — the total to collect from him: ' +
+            s.sentTicketCount + (s.sentTicketCount === 1 ? ' ticket' : ' tickets') + ' (' + fmtMoney(s.sentTickets) + ')' +
+            (s.pickupPaidCount > 0 ? ' + ' + s.pickupPaidCount + (s.pickupPaidCount === 1 ? ' pickup' : ' pickups') + ' (' + fmtMoney(s.pickupPaidTotal) + ')' : '') +
+            '.</p>'
         : '') +
       '<div class="stats-section">' +
-        '<h3>Per bus</h3>' +
+        '<h3>' + (s.busLabel ? 'This bus' : 'Per bus') + '</h3>' +
         perBusHtml +
       '</div>';
   }
 
   function openDaySummaryModal(){
     if(!daySummaryDate.value) daySummaryDate.value = fDate.value || todayStr();
+    daySummaryBus = "all";
     renderDaySummaryModal();
     daySummaryModalOverlay.hidden = false;
   }
@@ -3337,7 +3556,7 @@
 
   function printDaySummary(){
     var day = daySummaryDate.value || todayStr();
-    var s = computeDaySummary(day);
+    var s = computeDaySummary(day, daySummarySlot());
     var routeLabel = (ROUTES[currentRoute] && ROUTES[currentRoute].label) || currentRoute;
     var busRowsHtml = s.perBus.length
       ? s.perBus.map(function(b){
@@ -3348,6 +3567,7 @@
       '<div class="ds-sheet">' +
         '<div class="ds-brand">VIP Glory Transport</div>' +
         '<div class="ds-sub">Day summary — ' + escapeHtml(routeLabel) + '</div>' +
+        (s.busLabel ? '<div class="ds-sub">' + escapeHtml(s.busLabel) + '</div>' : '') +
         '<div class="ds-meta">' +
           '<div class="ds-meta-row"><span>Date</span><span>' + fmtDateSlash(day) + '</span></div>' +
           '<div class="ds-meta-row"><span>Printed</span><span>' +
@@ -3358,10 +3578,10 @@
         '<div class="ds-row ds-strong"><span>Collected</span><span>' + fmtMoney(s.collected) + '</span></div>' +
         '<div class="ds-row"><span>Sent (momo)</span><span>' + fmtMoney(s.sent) + '</span></div>' +
         '<div class="ds-row"><span>Not paid</span><span>' + fmtMoney(s.notPaid) + '</span></div>' +
-        (s.pickupPaidTotal > 0
-          ? '<div class="ds-row"><span>Pickup sent (momo)</span><span>' + fmtMoney(s.pickupPaidTotal) + '</span></div>'
+        (s.pickupPaidCount > 0
+          ? '<div class="ds-row"><span>  incl. pickups sent</span><span>' + fmtMoney(s.pickupPaidTotal) + '</span></div>'
           : '') +
-        '<div class="ds-section-title">Per bus</div>' +
+        '<div class="ds-section-title">' + (s.busLabel ? 'This bus' : 'Per bus') + '</div>' +
         busRowsHtml +
         '<div class="ds-foot">VIP Glory Transport · Aboi</div>' +
       '</div>';
@@ -3375,6 +3595,12 @@
       if(e.target === daySummaryModalOverlay) closeDaySummaryModal();
     });
     daySummaryDate.addEventListener("change", renderDaySummaryModal);
+    daySummaryBusButtons.addEventListener("click", function(e){
+      var btn = e.target.closest ? e.target.closest("button[data-bus]") : null;
+      if(!btn) return;
+      daySummaryBus = btn.getAttribute("data-bus");
+      renderDaySummaryModal();
+    });
     daySummaryPrintBtn.addEventListener("click", printDaySummary);
   }
 
@@ -3567,23 +3793,27 @@
     var pickupRows = rows.filter(function(r){ return r.kind === "pickup"; });
     var ticketTotal = ticketRows.filter(function(r){ return r.paid && !r.moneySent; })
       .reduce(function(s,r){ return s + Number(r.fare||0); }, 0);
-    var pickupPaidTotal = pickupRows.filter(function(r){ return r.paid; })
-      .reduce(function(s,r){ return s + Number(r.fare||0); }, 0);
     logCount.textContent = rows.length + (rows.length === 1 ? " traveller" : " travellers") +
       " (" + ticketRows.length + " ticket" + (ticketRows.length === 1 ? "" : "s") +
       ", " + pickupRows.length + " pickup" + (pickupRows.length === 1 ? "" : "s") + ")";
-    logTotal.textContent = fmtMoney(ticketTotal + pickupPaidTotal) + " collected";
-
-    var sentRows = ticketRows.filter(function(r){ return r.moneySent; });
-    if(sentRows.length){
-      var sentTotal = sentRows.reduce(function(s,r){ return s + Number(r.fare||0); }, 0);
-      logSentInfo.textContent = sentRows.length + (sentRows.length === 1 ? " ticket" : " tickets") +
-        " already sent by mobile money — " + fmtMoney(sentTotal) + " to collect from him";
-      logSentFooter.hidden = false;
-    } else {
-      logSentFooter.hidden = true;
-    }
+    // "Collected" is cash in the till only — money sent by mobile money
+    // (tickets or pickups) is shown separately in the footer below.
+    logTotal.textContent = fmtMoney(ticketTotal) + " collected";
+    updateSentFooter(ticketRows.filter(function(r){ return r.moneySent; }), pickupRows.filter(function(r){ return r.paid; }));
     logNextSeat.textContent = "";
+  }
+
+  // Footer under the log: tickets AND pickup riders whose money was sent by
+  // mobile money — the total he has to hand over.
+  function updateSentFooter(sentTickets, sentPickups){
+    var count = sentTickets.length + sentPickups.length;
+    if(!count){ logSentFooter.hidden = true; return; }
+    var total = sentTickets.concat(sentPickups).reduce(function(sum, r){ return sum + Number(r.fare || 0); }, 0);
+    var parts = [];
+    if(sentTickets.length) parts.push(sentTickets.length + (sentTickets.length === 1 ? " ticket" : " tickets"));
+    if(sentPickups.length) parts.push(sentPickups.length + (sentPickups.length === 1 ? " pickup" : " pickups"));
+    logSentInfo.textContent = parts.join(" + ") + " already sent by mobile money — " + fmtMoney(total) + " to collect from him";
+    logSentFooter.hidden = false;
   }
 
   function renderLog(){
@@ -3692,25 +3922,15 @@
 
     var ticketTotal = ticketRows.filter(function(r){ return r.paid && !r.moneySent; })
       .reduce(function(s,r){ return s + Number(r.fare||0); }, 0);
-    var pickupPaidTotal = pickupRows.filter(function(r){ return r.paid; })
-      .reduce(function(s,r){ return s + Number(r.fare||0); }, 0);
     logCount.textContent = rows.length + (rows.length === 1 ? " traveller" : " travellers") +
       " (" + ticketRows.length + " ticket" + (ticketRows.length === 1 ? "" : "s") +
       ", " + pickupRows.length + " pickup" + (pickupRows.length === 1 ? "" : "s") + ")";
-    logTotal.textContent = fmtMoney(ticketTotal + pickupPaidTotal) + " collected";
-
-    // Tickets whose money was already sent by mobile money aren't in the
-    // physical till, so they're called out separately — this is the exact
-    // count/amount to reconcile when the money comes from him.
-    var sentRows = ticketRows.filter(function(r){ return r.moneySent; });
-    if(sentRows.length){
-      var sentTotal = sentRows.reduce(function(s,r){ return s + Number(r.fare||0); }, 0);
-      logSentInfo.textContent = sentRows.length + (sentRows.length === 1 ? " ticket" : " tickets") +
-        " already sent by mobile money — " + fmtMoney(sentTotal) + " to collect from him";
-      logSentFooter.hidden = false;
-    } else {
-      logSentFooter.hidden = true;
-    }
+    // "Collected" is cash in the till only — money sent by mobile money
+    // (tickets or pickups) isn't in the till, so it's called out
+    // separately in the footer: the exact count/amount to reconcile when
+    // the money comes from him.
+    logTotal.textContent = fmtMoney(ticketTotal) + " collected";
+    updateSentFooter(ticketRows.filter(function(r){ return r.moneySent; }), pickupRows.filter(function(r){ return r.paid; }));
     if(filterSlot === null){
       logNextSeat.textContent = "Pick a bus to see its next seat";
     } else {
@@ -3719,6 +3939,7 @@
       logNextSeat.textContent = "Next seat (" + slotLabel + "): " + nextAvailableSeat(day, filterSlot);
     }
     if(mfDate && (mfDate.value || todayStr()) === day) refreshManifestSeatDefault();
+    renderPickupFreeSeats();
   }
 
   // Returns (creating if needed) the actual stored array for a date, so
@@ -3770,6 +3991,68 @@
       return '<option value="' + i + '">' + escapeHtml(busOptionLabel(day, i, plate)) + '</option>';
     }).join("");
     pickupBusFilter.value = valid ? prevValue : "all";
+    // The big buttons are the visible control; the (hidden) select above
+    // just holds the current choice for the rest of the code.
+    if(pickupBusButtons){
+      var cur = pickupBusFilter.value;
+      pickupBusButtons.innerHTML = '<button type="button" class="bus-chip' + (cur === "all" ? ' on' : '') + '" data-bus="all">All buses</button>' +
+        list.map(function(plate, i){
+          return '<button type="button" class="bus-chip' + (String(i) === cur ? ' on' : '') + '" data-bus="' + i + '">' + escapeHtml(ordinalBus(i + 1)) + '</button>';
+        }).join("");
+    }
+  }
+
+  // Free seat numbers for the bus (or every bus) the Pickup points "View"
+  // buttons are on — same idea as the free-seats strip in Issue a Ticket.
+  // Tap a line to see every free seat. Re-drawn whenever tickets or pickups
+  // change, so it stays live.
+  function renderPickupFreeSeats(){
+    if(!pickupFreeSeats) return;
+    var day = pkDate.value || todayStr();
+    var list = ensureBusesForDate(day);
+    var val = pickupBusFilter.value || "all";
+    var slots = [];
+    if(val === "all"){ list.forEach(function(_, i){ slots.push(i); }); }
+    else { var one = parseInt(val, 10); if(!isNaN(one) && one >= 0 && one < list.length) slots.push(one); }
+    var single = val !== "all";
+    var guest = isGuest();
+    var entry = guest ? getCacheEntry(currentRoute, day) : null;
+    pickupFreeSeats.innerHTML = slots.map(function(slot){
+      var label = single ? "" : ordinalBus(slot + 1) + " — ";
+      var free = freeSeatsList(day, slot);
+      if(guest && entry && entry.state !== "ready" && entry.state !== "error"){
+        return '<button type="button" class="pk-free-line" disabled>' + label + 'Loading free seats…</button>';
+      }
+      if(free === null){
+        return '<button type="button" class="pk-free-line" disabled>' + label + (guest ? 'Seats not set for this bus' : 'Set capacity to see free seats') + '</button>';
+      }
+      if(free.length === 0){
+        return '<button type="button" class="pk-free-line is-full" disabled>' + label + '🚫 Full — no free seats</button>';
+      }
+      var expanded = !!pkFreeExpanded[slot];
+      var shown = expanded ? free : free.slice(0, 5);
+      var hidden = free.length - shown.length;
+      var text = label + 'Free seats: ' + shown.join(", ") +
+        (hidden > 0 ? ' … (' + hidden + ' more — tap to see all)' : (expanded && free.length > 5 ? ' (tap to collapse)' : ''));
+      return '<button type="button" class="pk-free-line" data-slot="' + slot + '">' + escapeHtml(text) + '</button>';
+    }).join("");
+  }
+  if(pickupFreeSeats){
+    pickupFreeSeats.addEventListener("click", function(e){
+      var btn = e.target.closest ? e.target.closest("button[data-slot]") : null;
+      if(!btn) return;
+      var slot = parseInt(btn.getAttribute("data-slot"), 10);
+      pkFreeExpanded[slot] = !pkFreeExpanded[slot];
+      renderPickupFreeSeats();
+    });
+  }
+  if(pickupBusButtons){
+    pickupBusButtons.addEventListener("click", function(e){
+      var btn = e.target.closest ? e.target.closest("button[data-bus]") : null;
+      if(!btn) return;
+      pickupBusFilter.value = btn.getAttribute("data-bus");
+      renderPickups(); // view only — nothing else changes
+    });
   }
 
   function renderPickups(){
@@ -3800,7 +4083,8 @@
     pickupTotalLabel.textContent = filterSlot === null
       ? "Total to pick up " + dayLabel
       : "Total to pick up " + dayLabel + " — " + ordinalBus(filterSlot + 1);
-    pickupStatTotal.textContent = String(pickupsForDisplay(today).length);
+    renderStats();
+    renderPickupFreeSeats();
   }
 
   // Printable sheet organised BY PICKUP POINT — the paper form the driver
@@ -4373,7 +4657,7 @@
     if(isNaN(slot)) slot = 0;
     var busList = ensureBusesForDate(day);
     var bus = busList[slot] || "";
-    var driver = mfDriver.value.trim();
+    var driver = titleCaseName(mfDriver.value.trim());
     var totalSeats = Math.max(1, parseInt(mfSeats.value, 10) || 30);
     var route = ROUTES[currentRoute];
 
@@ -4427,7 +4711,7 @@
     var day = mfDate.value || todayStr();
     var slot = parseInt(mfBus.value, 10);
     if(isNaN(slot)) slot = 0;
-    ensureDriversForDate(day)[slot] = mfDriver.value.trim();
+    ensureDriversForDate(day)[slot] = titleCaseName(mfDriver.value.trim());
     saveDrivers();
     retitleBlock(day, slot);
     mfStatus.textContent = "Sheet ready — sending to print.";
@@ -4438,7 +4722,7 @@
     e.preventDefault();
     formError.textContent = "";
 
-    var name = fName.value.trim();
+    var name = titleCaseName(fName.value.trim());
     var route = ROUTES[currentRoute];
     var fare = parseFloat(fFare.value);
     var date = fDate.value || todayStr();
@@ -4545,6 +4829,13 @@
     renderBusSelect();
     updateActiveBusBanner(date, slot, busList);
     if((logDate.value || todayStr()) === date) renderLog();
+    // Pickup points follows the top row (a specific bus, or all buses) when
+    // a ticket is issued, and its free-seat lines update right away.
+    if((pkDate.value || todayStr()) === date){
+      renderPickupBusFilter(date);
+      pickupBusFilter.value = topBusView === "all" ? "all" : String(slot);
+    }
+    renderPickups();
 
     fName.value = "";
     fPhone.value = "";
@@ -4602,7 +4893,7 @@
   fDriver.addEventListener("change", function(){
     var day = fDate.value || todayStr();
     var slot = getActiveSlot(day);
-    ensureDriversForDate(day)[slot] = fDriver.value.trim();
+    ensureDriversForDate(day)[slot] = titleCaseName(fDriver.value.trim());
     saveDrivers();
     updatePickupBusHint();
     updateActiveBusBanner(day, slot);
@@ -4695,7 +4986,14 @@
     } else {
       renderBusSelect();
     }
+    if(topBusView === String(lastIdx)) topBusView = "all";
+    if(logBusSelect && logBusSelect.value === String(lastIdx)) logBusSelect.value = "all";
+    if(pickupBusFilter && pickupBusFilter.value === String(lastIdx)) pickupBusFilter.value = "all";
+    renderTopBusRow();
+    renderPickupBusFilter(day);
     if((logDate.value || todayStr()) === day) renderLog();
+    renderPickups();
+    renderStats();
     if(mfBus && mfDate && (mfDate.value || todayStr()) === day){
       renderMfBusSelect(day);
       refreshManifestSeatDefault();
@@ -4759,6 +5057,7 @@
       }
       togglePickupPaid(day, pid);
       renderLog();
+      renderStats(); // pickup money sent counts in the top "Sent" tile
       return;
     }
     var sentBtn = e.target.closest(".pk-sent-btn");
@@ -4803,7 +5102,10 @@
     if(!input) return;
     var day = logDate.value || todayStr();
     setPickupFare(day, input.getAttribute("data-pickup-id"), parseFloat(input.value));
-    renderLog();
+    // No log re-draw here: it would replace the "Mark sent" button before the
+    // tap lands. The fare is read again when the button is tapped, and the
+    // log refreshes on that tap.
+    renderStats();
   });
 
   exportBtn.addEventListener("click", function(){
@@ -4821,7 +5123,16 @@
     if(downloads){
       downloads.save({ filename: "vgt-travellers-" + currentRoute + "-" + day + ".csv", data: csv }).catch(function(){});
     } else {
-      formError.textContent = "Download isn't available in this view.";
+      try{
+        var blob = new Blob(["\ufeff" + csv], {type:"text/csv;charset=utf-8"});
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url; a.download = "vgt-travellers-" + currentRoute + "-" + day + ".csv";
+        document.body.appendChild(a); a.click();
+        setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(url); }, 500);
+      }catch(err){
+        formError.textContent = "Download isn't available in this view.";
+      }
     }
   });
   function csvSafe(s){
@@ -4857,6 +5168,9 @@
 
   // init
   wireBusFormatting(fBus);
+  wireNameCaps(fName);
+  wireNameCaps(fDriver);
+  wireNameCaps(mfDriver);
   fDate.value = todayStr();
   logDate.value = todayStr();
   mfDate.value = todayStr();
@@ -4865,6 +5179,12 @@
   applyRouteFare();
   updatePhoneFieldVisibility();
   switchToSlot(fDate.value, getActiveSlot(fDate.value));
+  // Start on "All buses" everywhere (the Issue-ticket bus is still the
+  // first bus) so the top tiles show the whole day until someone picks one.
+  topBusView = "all";
+  logBusSelect.value = "all";
+  pickupBusFilter.value = "all";
+  renderTopBusRow();
   refreshManifestDriverDefault();
   renderStats();
   renderLog();
