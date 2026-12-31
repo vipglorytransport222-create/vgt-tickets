@@ -1190,11 +1190,11 @@
       <span id="pickupTotalLabel">Total to pick up today</span>
       <span id="pickupTotal">0</span>
     </div>
-    <button id="agentsBtn" type="button" class="btn-print" hidden>⚙ Agents (contact numbers)</button>
     <button id="pkPrintBtn" type="button" class="btn-print">🖨 Print pickup sheet (for driver)</button>
     <p class="hint" id="pkPrintStatus"></p>
     <button id="phonePrintBtn" type="button" class="btn-print" hidden>🖨 Print seat &amp; phone numbers</button>
     <p class="hint" id="phonePrintStatus"></p>
+    <button id="agentsBtn" type="button" class="btn-print" hidden>⚙ Agent contacts</button>
   </div>
 
   <div class="panel log-panel">
@@ -3125,7 +3125,7 @@
     pickupPhone.hidden = !isAccra;
     pickupAddRow3.classList.toggle("phone-hidden", !isAccra);
     if(!isAccra) pickupPhone.value = "";
-    phonePrintBtn.hidden = !isAccra;
+    phonePrintBtn.hidden = true; // replaced by the Agent contacts button
     updateAgentsBtn();
   }
 
@@ -4610,7 +4610,7 @@
   var agentList = document.getElementById("agentList");
   var agentsError = document.getElementById("agentsError");
   function updateAgentsBtn(){
-    if(agentsBtn) agentsBtn.hidden = isGuest() || currentRoute !== "kumasi";
+    if(agentsBtn) agentsBtn.hidden = isGuest() || currentRoute !== "accra";
   }
   function openAgentsModal(){
     agentList.innerHTML = currentPickupPoints().map(function(place){
