@@ -4543,7 +4543,7 @@
     pkAddSeat.value = suggestSeatForSlot(day, slot);
     pkAddCount.value = "1";
     pkAddPhone.value = "";
-    pkAddPhoneRow.hidden = currentRoute !== "accra";
+    pkAddPhoneRow.hidden = true; // the contact for a pickup place is its agent number (Agent contacts)
     pkAddError.textContent = "";
     refreshPkAddHint();
     pkAddOverlay.hidden = false;
@@ -4557,11 +4557,7 @@
     var slot = getActiveSlot(day);
     var bus = ensureBusesForDate(day)[slot] || "";
     var count = pkAddCountVal();
-    var phoneVal = pkAddPhone.value.trim();
-    if(currentRoute === "accra"){
-      if(!phoneVal){ pkAddError.textContent = "Enter the passenger's phone number."; pkAddPhone.focus(); return; }
-      if(!/^\d{10}$/.test(phoneVal)){ pkAddError.textContent = "Phone number must be exactly 10 digits."; pkAddPhone.focus(); return; }
-    }
+    var phoneVal = "";
     var cap = getCapacityFor(day, slot);
     if(cap && travellerCountSlot(day, slot) + count > cap){
       var left = Math.max(0, cap - travellerCountSlot(day, slot));
