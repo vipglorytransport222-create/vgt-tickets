@@ -546,6 +546,20 @@
   .pickup-add-row2{ display:grid; grid-template-columns:1fr auto; gap:10px; }
   .pickup-add select{ width:100%; }
   .pickup-add .btn-issue{ margin-top:0; white-space:nowrap; }
+  .pickup-row.pk-tap{ cursor:pointer; user-select:none; -webkit-tap-highlight-color:transparent; }
+  .pickup-row.pk-tap:active{ border-color:var(--red); }
+  .pk-tap-hint{ font-size:.78rem; color:var(--muted,#7a6a58); margin:0 0 8px; }
+  .pkadd-row{ display:flex; gap:12px; margin-bottom:10px; }
+  .pkadd-row > label{ flex:1; font-size:.72rem; font-weight:700; text-transform:uppercase; }
+  .pkadd-row input{ width:100%; font-size:1rem; }
+  .pkadd-step{ display:flex; align-items:center; gap:6px; margin-top:4px; }
+  .pkadd-step input{ text-align:center; font-weight:700; }
+  .pkadd-step button{ width:40px; height:40px; border:0; border-radius:8px; background:var(--red); color:#fff; font-size:1.3rem; font-weight:700; cursor:pointer; flex-shrink:0; }
+  .pkadd-hint{ background:var(--surface-2); border-radius:8px; padding:8px 10px; font-size:.85rem; margin-bottom:10px; }
+  .agent-row{ display:flex; align-items:center; gap:8px; margin-bottom:7px; }
+  .agent-row span{ flex:1; font-size:.85rem; font-weight:700; }
+  .agent-row input{ width:170px; }
+  .agent-list{ max-height:52vh; overflow:auto; margin-bottom:12px; }
   .pickup-list{ display:grid; grid-template-columns:repeat(auto-fill, minmax(200px,1fr)); gap:8px; }
   .pickup-row{
     display:flex; align-items:center; justify-content:space-between; gap:8px;
@@ -830,6 +844,49 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="pkAddOverlay" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true">
+    <div class="modal-title" id="pkAddTitle">Add riders</div>
+    <div class="modal-body" id="pkAddSub" style="margin-bottom:10px"></div>
+    <div class="pkadd-row">
+      <label>Start seat
+        <input id="pkAddSeat" type="text" inputmode="numeric" autocomplete="off">
+      </label>
+      <label>How many?
+        <div class="pkadd-step">
+          <button type="button" id="pkAddMinus" aria-label="One less">−</button>
+          <input id="pkAddCount" type="number" min="1" max="20" value="1" inputmode="numeric">
+          <button type="button" id="pkAddPlus" aria-label="One more">+</button>
+        </div>
+      </label>
+    </div>
+    <div class="pkadd-hint" id="pkAddHint"></div>
+    <div class="pkadd-row" id="pkAddPhoneRow" hidden>
+      <label>Phone number
+        <input id="pkAddPhone" type="tel" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="Phone number">
+      </label>
+    </div>
+    <p class="form-error" id="pkAddError"></p>
+    <div class="modal-actions">
+      <button type="button" class="modal-btn modal-btn-cancel" id="pkAddCancel">Cancel</button>
+      <button type="button" class="modal-btn modal-btn-danger" id="pkAddConfirm">Add rider</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="agentsOverlay" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true">
+    <div class="modal-title">Agents</div>
+    <div class="modal-body" style="margin-bottom:10px">Type each place's agent number. It prints in brackets after the seats on the driver's pickup sheet. Leave empty if there is no agent.</div>
+    <div class="agent-list" id="agentList"></div>
+    <p class="form-error" id="agentsError"></p>
+    <div class="modal-actions">
+      <button type="button" class="modal-btn modal-btn-cancel" id="agentsCancel">Close</button>
+      <button type="button" class="modal-btn modal-btn-danger" id="agentsSave">Save</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="masterCodeModalOverlay" hidden>
   <div class="modal-box" role="dialog" aria-modal="true">
     <div class="modal-title" id="masterCodeModalTitle">🔒 Master code needed</div>
@@ -1105,12 +1162,12 @@
 
   <div class="panel pickup-panel">
     <h2>Pickup points</h2>
-    <p class="hint">When someone calls to board along the route, add them here — it counts toward riders to pick up, not toward tickets sold at the counter.</p>
+    <p class="hint">When someone calls to board along the route, tap the place below and add them — it counts toward riders to pick up, not toward tickets sold at the counter.</p>
     <label>Date
       <input id="pkDate" type="date">
     </label>
     <p class="pickup-bus-indicator" id="pickupBusHint"></p>
-    <div class="pickup-add">
+    <div class="pickup-add" hidden>
       <div class="pickup-add-row3" id="pickupAddRow3">
         <input id="pickupSeat" type="text" autocomplete="off" placeholder="Seat no.">
         <input id="pickupPhone" type="tel" inputmode="numeric" autocomplete="off" placeholder="Phone number" maxlength="10" hidden>
@@ -1127,11 +1184,13 @@
       <div class="bus-chips" id="pickupBusButtons"></div>
     </div>
     <div class="pk-free-seats" id="pickupFreeSeats"></div>
+    <p class="pk-tap-hint" id="pkTapHint">Tap a place to add riders.</p>
     <div class="pickup-list" id="pickupList"></div>
     <div class="pickup-total">
       <span id="pickupTotalLabel">Total to pick up today</span>
       <span id="pickupTotal">0</span>
     </div>
+    <button id="agentsBtn" type="button" class="btn-print" hidden>⚙ Agents (contact numbers)</button>
     <button id="pkPrintBtn" type="button" class="btn-print">🖨 Print pickup sheet (for driver)</button>
     <p class="hint" id="pkPrintStatus"></p>
     <button id="phonePrintBtn" type="button" class="btn-print" hidden>🖨 Print seat &amp; phone numbers</button>
@@ -1532,7 +1591,8 @@
     } else if(existingNote){
       existingNote.remove();
     }
-    pickupAddEl.hidden = guest;
+    pickupAddEl.hidden = true; // riders are added through the place pop-up now
+    if(typeof updateAgentsBtn === "function") updateAgentsBtn();
     resetAllBtn.hidden = guest;
     if(statsBtn) statsBtn.hidden = guest;
     if(daySummaryBtn) daySummaryBtn.hidden = guest;
@@ -1599,6 +1659,33 @@
       renderSellerList();
       renderManageStaffList();
     }).catch(function(){ /* offline — the local/cached list is still shown */ });
+  }
+
+  // ---- Agent contact numbers (per pickup place) — synced to the Sheet ----
+  // Printed in brackets after the seats on the driver's pickup sheet.
+  var AGENTS_KEY = "vgt_agents_v1";
+  function loadAgents(){
+    try{
+      var raw = localStorage.getItem(AGENTS_KEY);
+      if(raw){ var p = JSON.parse(raw); if(p && typeof p === "object" && !Array.isArray(p)) return p; }
+    }catch(e){}
+    return {};
+  }
+  var agents = loadAgents();
+  function saveAgentsLocal(){ try{ localStorage.setItem(AGENTS_KEY, JSON.stringify(agents)); }catch(e){} }
+  function agentFor(place){
+    var m = agents[currentRoute];
+    return (m && m[place]) ? String(m[place]) : "";
+  }
+  function refreshAgentsFromServer(){
+    var url = SYNC_URL + "?action=getAgents&token=" + encodeURIComponent(SYNC_TOKEN);
+    fetch(url).then(function(res){ return res.json(); }).then(function(json){
+      if(!json || !json.ok || !json.agents || typeof json.agents !== "object") return;
+      // never overwrite while our own changes are still waiting to be sent
+      if(syncQueue.some(function(q){ return q.action === "setAgents"; })) return;
+      agents = json.agents;
+      saveAgentsLocal();
+    }).catch(function(){ /* offline — the cached numbers are used */ });
   }
 
   // ---- Who's currently signed in as "the seller" on THIS device ----
@@ -1952,6 +2039,7 @@
         closeLoginPage();
         applyAuthMode();
         refreshStaffListFromServer();
+        refreshAgentsFromServer();
         updateGateVisibility();
       }, 450);
     } else {
@@ -3038,6 +3126,7 @@
     pickupAddRow3.classList.toggle("phone-hidden", !isAccra);
     if(!isAccra) pickupPhone.value = "";
     phonePrintBtn.hidden = !isAccra;
+    updateAgentsBtn();
   }
 
   // Phone numbers must be exactly 10 digits, no letters or symbols.
@@ -3195,6 +3284,7 @@
     ".pk-point-seats{ font-size:9.5px; }" +
     ".pk-seat{ display:inline-block; font-weight:700; padding:0 1px; }" +
     ".pk-seat-phone{ font-weight:400; font-size:8.5px; }" +
+    ".pk-agent{ font-weight:700; white-space:nowrap; }" +
     ".pk-seat-paid{ display:inline-flex; align-items:center; justify-content:center; border-radius:50%; width:4.6mm; height:4.6mm; border:1px solid #000; }" +
     ".pk-seat-none{ color:#888; font-weight:400; }" +
     ".pk-sep{ color:#888; }" +
@@ -4073,12 +4163,14 @@
     rows.forEach(function(p){ counts[p.place] = (counts[p.place] || 0) + 1; });
     pickupList.innerHTML = currentPickupPoints().map(function(place){
       var count = counts[place] || 0;
-      return '<div class="pickup-row' + (count > 0 ? ' has-riders' : '') + '">' +
+      return '<div class="pickup-row' + (count > 0 ? ' has-riders' : '') + (isGuest() ? '' : ' pk-tap') + '" data-place="' + escapeHtml(place) + '">' +
         '<span class="p-name">' + escapeHtml(place) + '</span>' +
         '<span class="p-count">' + count + '</span>' +
       '</div>';
     }).join("");
     pickupTotal.textContent = String(rows.length);
+    var tapHint = document.getElementById("pkTapHint");
+    if(tapHint) tapHint.hidden = isGuest();
     var dayLabel = day === today ? "today" : "on " + fmtDateSlash(day);
     pickupTotalLabel.textContent = filterSlot === null
       ? "Total to pick up " + dayLabel
@@ -4117,6 +4209,8 @@
               escapeHtml(p.seatNo || "—") + '</span>';
           }).join('<span class="pk-sep">, </span>')
         : '<span class="pk-seat-none">—</span>';
+      var agentNo = agentFor(place);
+      if(list.length && agentNo) seatsHtml += ' <span class="pk-agent">(' + escapeHtml(agentNo) + ')</span>';
       return '<div class="pk-point-row">' +
         '<span class="pk-point-name">' + escapeHtml(place) + ':</span> ' +
         '<span class="pk-point-seats">' + seatsHtml + '</span>' +
@@ -4382,6 +4476,174 @@
     refreshPickupSeatSuggestion();
   });
 
+  // ---- Tap a place box -> small pop-up: start seat + how many ----
+  var pkAddOverlay = document.getElementById("pkAddOverlay");
+  var pkAddTitle = document.getElementById("pkAddTitle");
+  var pkAddSub = document.getElementById("pkAddSub");
+  var pkAddSeat = document.getElementById("pkAddSeat");
+  var pkAddCount = document.getElementById("pkAddCount");
+  var pkAddHint = document.getElementById("pkAddHint");
+  var pkAddPhoneRow = document.getElementById("pkAddPhoneRow");
+  var pkAddPhone = document.getElementById("pkAddPhone");
+  var pkAddError = document.getElementById("pkAddError");
+  var pkAddConfirm = document.getElementById("pkAddConfirm");
+  var pkAddPlace = null;
+  digitsOnly10(pkAddPhone);
+
+  function pkAddCountVal(){
+    var n = parseInt(pkAddCount.value, 10);
+    if(isNaN(n) || n < 1) n = 1;
+    if(n > 20) n = 20;
+    return n;
+  }
+  // Works out the seats for a run of riders: the start seat must be free,
+  // and the next riders take the next free seats after it.
+  function planSeatRun(day, slot, startSeat, count){
+    startSeat = String(startSeat || "").trim();
+    if(!startSeat) return { error: "Enter the start seat number." };
+    var range = seatOutOfRange(day, slot, startSeat);
+    if(range) return { error: range };
+    var clash = seatTakenBy(day, startSeat, null, slot);
+    if(clash) return { error: "Seat " + startSeat + " is already taken (" + clash.name + "). Nobody was added. Choose another seat." };
+    var seats = [startSeat];
+    if(count > 1){
+      if(!/^\d+$/.test(startSeat)) return { error: "For more than one rider the start seat must be a number." };
+      var n = parseInt(startSeat, 10), guard = 0;
+      while(seats.length < count && guard < 400){
+        n++; guard++;
+        if(seatOutOfRange(day, slot, String(n))) break;
+        if(!seatTakenBy(day, String(n), null, slot)) seats.push(String(n));
+      }
+      if(seats.length < count){
+        return { error: "Only " + seats.length + " free seat" + (seats.length === 1 ? "" : "s") + " from seat " + startSeat + " upward. Lower the number of riders or choose another seat.", seats: seats };
+      }
+    }
+    return { seats: seats };
+  }
+  function refreshPkAddHint(){
+    var day = pkDate.value || todayStr();
+    var slot = getActiveSlot(day);
+    var count = pkAddCountVal();
+    pkAddConfirm.textContent = count === 1 ? "Add rider" : "Add " + count + " riders";
+    var plan = planSeatRun(day, slot, pkAddSeat.value, count);
+    if(plan.error){
+      pkAddHint.textContent = "Seats: —";
+      pkAddError.textContent = plan.error;
+    } else {
+      pkAddHint.textContent = "Seats given: " + plan.seats.join(", ");
+      pkAddError.textContent = "";
+    }
+  }
+  function openPkAdd(place){
+    var day = pkDate.value || todayStr();
+    var slot = getActiveSlot(day);
+    pkAddPlace = place;
+    pkAddTitle.textContent = place;
+    pkAddSub.textContent = "Adding to " + ordinalBus(slot + 1);
+    pkAddSeat.value = suggestSeatForSlot(day, slot);
+    pkAddCount.value = "1";
+    pkAddPhone.value = "";
+    pkAddPhoneRow.hidden = currentRoute !== "accra";
+    pkAddError.textContent = "";
+    refreshPkAddHint();
+    pkAddOverlay.hidden = false;
+    pkAddSeat.focus();
+    try{ pkAddSeat.select(); }catch(e){}
+  }
+  function closePkAdd(){ pkAddOverlay.hidden = true; pkAddPlace = null; }
+  function confirmPkAdd(){
+    if(!pkAddPlace) return;
+    var day = pkDate.value || todayStr();
+    var slot = getActiveSlot(day);
+    var bus = ensureBusesForDate(day)[slot] || "";
+    var count = pkAddCountVal();
+    var phoneVal = pkAddPhone.value.trim();
+    if(currentRoute === "accra"){
+      if(!phoneVal){ pkAddError.textContent = "Enter the passenger's phone number."; pkAddPhone.focus(); return; }
+      if(!/^\d{10}$/.test(phoneVal)){ pkAddError.textContent = "Phone number must be exactly 10 digits."; pkAddPhone.focus(); return; }
+    }
+    var cap = getCapacityFor(day, slot);
+    if(cap && travellerCountSlot(day, slot) + count > cap){
+      var left = Math.max(0, cap - travellerCountSlot(day, slot));
+      pkAddError.textContent = left === 0
+        ? ordinalBus(slot + 1) + " is full — " + travellerCountSlot(day, slot) + "/" + cap + " seats already sold."
+        : "Only " + left + " seat" + (left === 1 ? "" : "s") + " left on " + ordinalBus(slot + 1) + ".";
+      return;
+    }
+    var plan = planSeatRun(day, slot, pkAddSeat.value, count);
+    if(plan.error){ pkAddError.textContent = plan.error; return; }
+    plan.seats.forEach(function(seat){
+      addPickup(pkAddPlace, seat, phoneVal, bus, slot, day);
+    });
+    closePkAdd();
+    if((logDate.value || todayStr()) === day) renderLog();
+    refreshCapacityHint();
+    renderBusSelect();
+    refreshPickupSeatSuggestion();
+    renderPickups();
+    if((fDate.value || todayStr()) === day && getActiveSlot(day) === slot) fSeat.value = suggestSeat();
+  }
+  pickupList.addEventListener("click", function(e){
+    if(isGuest()) return;
+    var row = e.target.closest(".pickup-row[data-place]");
+    if(!row) return;
+    openPkAdd(row.getAttribute("data-place"));
+  });
+  document.getElementById("pkAddMinus").addEventListener("click", function(){
+    pkAddCount.value = String(Math.max(1, pkAddCountVal() - 1)); refreshPkAddHint();
+  });
+  document.getElementById("pkAddPlus").addEventListener("click", function(){
+    pkAddCount.value = String(Math.min(20, pkAddCountVal() + 1)); refreshPkAddHint();
+  });
+  pkAddSeat.addEventListener("input", refreshPkAddHint);
+  pkAddCount.addEventListener("input", refreshPkAddHint);
+  document.getElementById("pkAddCancel").addEventListener("click", closePkAdd);
+  pkAddOverlay.addEventListener("click", function(e){ if(e.target === pkAddOverlay) closePkAdd(); });
+  pkAddConfirm.addEventListener("click", confirmPkAdd);
+  [pkAddSeat, pkAddCount, pkAddPhone].forEach(function(el){
+    el.addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); confirmPkAdd(); } });
+  });
+
+  // ---- Agents list (master-code gated), synced to the Sheet ----
+  var agentsBtn = document.getElementById("agentsBtn");
+  var agentsOverlay = document.getElementById("agentsOverlay");
+  var agentList = document.getElementById("agentList");
+  var agentsError = document.getElementById("agentsError");
+  function updateAgentsBtn(){
+    if(agentsBtn) agentsBtn.hidden = isGuest() || currentRoute !== "kumasi";
+  }
+  function openAgentsModal(){
+    agentList.innerHTML = currentPickupPoints().map(function(place){
+      return '<div class="agent-row"><span>' + escapeHtml(place) + '</span>' +
+        '<input type="tel" inputmode="tel" maxlength="40" autocomplete="off" placeholder="No agent" data-place="' + escapeHtml(place) + '" value="' + escapeHtml(agentFor(place)) + '"></div>';
+    }).join("");
+    agentsError.textContent = "";
+    agentsOverlay.hidden = false;
+  }
+  agentList.addEventListener("input", function(e){
+    var el = e.target;
+    if(el && el.tagName === "INPUT"){
+      var clean = el.value.replace(/[^0-9+\/,\- ]/g, "");
+      if(clean !== el.value) el.value = clean;
+    }
+  });
+  if(agentsBtn) agentsBtn.addEventListener("click", function(){
+    requireMasterCode("Enter the master code to change agent numbers.", openAgentsModal);
+  });
+  document.getElementById("agentsCancel").addEventListener("click", function(){ agentsOverlay.hidden = true; });
+  document.getElementById("agentsSave").addEventListener("click", function(){
+    var map = {};
+    Array.prototype.forEach.call(agentList.querySelectorAll("input[data-place]"), function(inp){
+      var v = inp.value.trim();
+      if(v) map[inp.getAttribute("data-place")] = v;
+    });
+    agents[currentRoute] = map;
+    saveAgentsLocal();
+    queueSync({ action: "setAgents", agents: agents });
+    agentsOverlay.hidden = true;
+  });
+  updateAgentsBtn();
+
   pickupAddBtn.addEventListener("click", submitPickup);
   [pickupSeat, pickupPhone, pickupSelect].forEach(function(el){
     el.addEventListener("keydown", function(e){
@@ -4632,12 +4894,15 @@
     var slot = parseInt(mfBus.value, 10);
     if(isNaN(slot)) slot = 0;
     var count = travellerCountSlot(day, slot);
+    var cap = getCapacityFor(day, slot);
     if(!mfSeatsManual){
-      mfSeats.value = Math.max(1, count);
+      mfSeats.value = cap ? cap : Math.max(1, count);
     }
     mfSeatsHint.textContent = mfSeatsManual
-      ? "Custom — " + count + " traveller" + (count === 1 ? "" : "s") + " so far"
-      : "Auto: matches " + count + " traveller" + (count === 1 ? "" : "s") + " so far";
+      ? "Custom — " + (cap ? "bus capacity is " + cap : "capacity not set") + ", " + count + " traveller" + (count === 1 ? "" : "s") + " so far"
+      : (cap
+          ? "Auto: matches this bus's capacity (" + cap + " seats)"
+          : "Capacity not set — using " + count + " traveller" + (count === 1 ? "" : "s") + " so far");
   }
 
   // Fills the boarding sheet's Driver field from the same per-bus-per-date
@@ -5194,6 +5459,7 @@
   if(authMode){
     closeLoginPage();
     if(authMode === "full"){ refreshStaffListFromServer(); }
+    if(authMode){ refreshAgentsFromServer(); }
     updateGateVisibility();
   } else {
     openLoginPage(false);
