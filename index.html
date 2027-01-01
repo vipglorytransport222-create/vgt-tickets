@@ -1,4 +1,5 @@
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>VIP Glory Tickets</title>
 <!-- These let the page act like an installed app when someone taps "Add to
      Home Screen" on their phone: a proper icon and name instead of a plain
@@ -601,6 +602,14 @@
   thead th{ text-align:left; font-size:.68rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); padding:8px 10px; border-bottom:1px solid var(--border);}
   tbody td{ padding:9px 10px; border-bottom:1px solid var(--border); white-space:nowrap; font-variant-numeric:tabular-nums;}
   tbody tr:last-child td{border-bottom:none;}
+  .log-table td{ vertical-align:middle; }
+  .log-table .c-pass, .log-table .c-sold{ white-space:normal; }
+  .log-table .c-pass{ min-width:150px; overflow-wrap:anywhere; }
+  .log-table .c-act{ text-align:right; }
+  .log-table .c-sub{ font-size:.74rem; color:var(--muted); margin-top:3px; }
+  .log-table.no-phone .c-phone{ display:none; }
+  .card-amt, .card-info{ display:none; }
+  .phone-nav{ display:none; }
   .reprint-btn{ background:none; border:none; color:var(--muted); cursor:pointer; font-size:.95rem; padding:2px 6px; }
   .reprint-btn:hover{color:var(--red);}
   .pk-fare-cell{ display:flex; align-items:center; gap:6px; white-space:nowrap; }
@@ -688,6 +697,89 @@
     animation:sync-spin .7s linear infinite;
   }
   @keyframes sync-spin{ to{ transform:rotate(360deg); } }
+
+  /* ---- phones ---- */
+  @media screen and (max-width:720px){
+    body{
+      margin:0; padding-inline:12px;
+      padding-top:calc(12px + env(safe-area-inset-top));
+      padding-bottom:calc(84px + env(safe-area-inset-bottom));
+    }
+    .app{ gap:12px; }
+    .app .panel{ padding:14px; min-width:0; scroll-margin-top:calc(10px + env(safe-area-inset-top)); }
+    .layout{ grid-template-columns:minmax(0,1fr); gap:12px; }
+    .guest-mode .layout{ display:none; } /* nothing in there for a guest */
+    /* header */
+    .topbar{ padding:14px; gap:10px; }
+    .global-date-bar{ flex:1 1 100%; justify-content:space-between; flex-wrap:wrap; }
+    .global-date-bar input[type="date"]{ width:auto; font-size:16px; }
+    .today-stats{ flex:1 1 100%; display:grid; grid-template-columns:repeat(3,1fr); gap:10px 6px; }
+    .today-stats .stat{ text-align:center; }
+    .topbar > button{ flex:1 1 auto; min-height:42px; }
+    .guest-sync-bar, .full-sync-bar{ flex:1 1 100%; justify-content:space-between; }
+    .guest-sync-bar button, .full-sync-bar button{ min-height:36px; }
+    .active-bus-banner{ font-size:1.1rem; padding:10px 12px; }
+    /* lists */
+    .pickup-list{ grid-template-columns:repeat(2, minmax(0,1fr)); }
+    .pickup-row{ min-height:46px; }
+    .pickup-filter-row{ align-items:flex-start; flex-wrap:wrap; }
+    .log-controls{ flex-wrap:wrap; width:100%; }
+    .log-controls .log-bus-select{ flex:1 1 100%; font-size:16px; }
+    .log-controls .log-next{ flex:1 1 100%; white-space:normal; }
+    .log-controls .log-next:empty{ display:none; }
+    .log-controls input[type=date]{ flex:1 1 140px; }
+    .log-controls button{ min-height:42px; }
+    .log-footer{ gap:10px; }
+    .manifest-fields{ grid-template-columns:repeat(2, minmax(0,1fr)); }
+    /* one card per traveller */
+    .log-table, .log-table tbody{ display:block; }
+    .log-table thead{ display:none; }
+    .log-table tr{
+      display:grid; grid-template-columns:44px minmax(0,1fr) auto; column-gap:11px; align-items:start;
+      border:1px solid var(--border); border-radius:12px; background:var(--surface-2); padding:10px; margin-bottom:8px;
+    }
+    .log-table td{ border:none; padding:0; }
+    .log-table .empty-row{ display:block; }
+    .log-table .empty-row td{ display:block; padding:16px 8px; }
+    .log-table .c-seat{
+      min-height:44px; border-radius:10px; background:var(--red); color:#fdf3e4; font-weight:700; font-size:1.15rem;
+      display:flex; align-items:center; justify-content:center; white-space:normal; overflow-wrap:anywhere;
+    }
+    .log-table .c-pass{ grid-column:2 / -1; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:8px; }
+    .log-table .c-name{ font-weight:700; font-size:1rem; }
+    .log-table .c-pass .tk-notpaid-badge, .log-table .c-pass .tk-sent-badge{ display:none; }
+    .log-table .c-sub{ grid-column:1 / -1; font-size:.8rem; }
+    .log-table .card-info{ display:revert; }
+    .log-table .card-amt{ display:block; font-weight:700; white-space:nowrap; }
+    .card-amt.is-paid{ color:var(--good); }
+    .card-amt.is-unpaid{ color:var(--red); }
+    .card-amt.is-sent{ color:#2b6ea8; }
+    .log-table .c-type, .log-table .c-phone, .log-table .c-bus, .log-table .c-sold, .log-table .c-plain{ display:none; }
+    .log-table .c-fare{ grid-column:1 / 3; margin-top:8px; }
+    .log-table .c-act{ grid-column:3; margin-top:8px; display:flex; gap:2px; }
+    .guest-mode .log-table .c-fare, .guest-mode .log-table .c-act{ display:none; }
+    .log-table .pk-fare-cell{ flex-wrap:wrap; }
+    .log-table .pk-fare-input{ font-size:16px; width:84px; min-height:38px; }
+    .log-table .pk-fare-cell button{ min-height:38px; }
+    .log-table .reprint-btn{ min-width:42px; min-height:38px; font-size:1.1rem; }
+    /* pop-ups and login */
+    .modal-box{ max-height:calc(100dvh - 32px); overflow-y:auto; }
+    .login-page{ flex-direction:column; align-items:center; justify-content:flex-start; }
+    .login-wrap{ flex:0 0 auto; }
+    .login-card{ padding:24px 20px 20px; }
+    /* bottom bar */
+    .phone-nav{
+      position:fixed; left:0; right:0; bottom:0; z-index:200; display:flex;
+      background:var(--surface); border-top:1px solid var(--border); box-shadow:0 -4px 16px rgba(36,26,18,.1);
+      padding-bottom:env(safe-area-inset-bottom);
+    }
+    .phone-nav.kb-open{ display:none; }
+    .phone-nav button{
+      flex:1; min-height:56px; border:none; border-top:3px solid transparent; background:none; cursor:pointer;
+      font-family:'Inter',sans-serif; font-size:.84rem; font-weight:700; color:var(--muted); padding:0 2px;
+    }
+    .phone-nav button.on{ color:var(--red); border-top-color:var(--red); }
+  }
 
   /* ---- print ---- */
   /* The printed content is deliberately narrower than the 58mm roll and
@@ -1206,9 +1298,9 @@
     <p class="hint" id="guestLogHint" hidden>Showing live data from the shared Sheet — refreshes automatically, or tap Refresh above any time.</p>
     <p class="hint" id="normalLogHint">Sorted by seat number, seat 1 first — a gap in the sequence is the next seat free to sell. Pick a bus above to see just its travellers.</p>
     <div class="table-wrap">
-      <table>
+      <table class="log-table" id="logTable">
         <thead>
-          <tr><th>Seat</th><th>Time</th><th>Ticket #</th><th>Name</th><th>Type</th><th>Where</th><th>Phone</th><th>Bus</th><th>Sold by</th><th>Fare</th><th></th></tr>
+          <tr><th>Seat</th><th>Passenger</th><th>Type</th><th class="c-phone">Phone</th><th>Bus</th><th>Sold by</th><th>Fare</th><th></th></tr>
         </thead>
         <tbody id="logBody"></tbody>
       </table>
@@ -1244,6 +1336,8 @@
     <p class="hint" id="mfStatus"></p>
   </div>
 </div>
+
+<nav class="phone-nav" id="phoneNav" aria-label="Jump to a section"></nav>
 
 <div id="printArea"></div>
 <div id="manifestArea"></div>
@@ -1563,6 +1657,50 @@
   var authMode = loadAuthMode();
   function isGuest(){ return authMode === "guest"; }
 
+  // ---- bottom bar (phones only — hidden by the stylesheet on a laptop) ----
+  // Staff: Ticket / Pickup / Travellers / Boarding. Guests only check, so
+  // theirs is Totals / Travellers / Pickup / Find.
+  var PHONE_NAV = {
+    full: [["Ticket", ".entry-panel"], ["Pickup", ".pickup-panel"], ["Travellers", ".log-panel"], ["Boarding", ".manifest-panel"]],
+    guest: [["Totals", ".app"], ["Travellers", ".log-panel"], ["Pickup", ".pickup-panel"], ["Find", "find"]]
+  };
+  var phoneNav = document.getElementById("phoneNav");
+  function renderPhoneNav(){
+    phoneNav.innerHTML = PHONE_NAV[isGuest() ? "guest" : "full"].map(function(n){
+      return '<button type="button" data-go="' + n[1] + '">' + n[0] + '</button>';
+    }).join("");
+    markPhoneNav();
+  }
+  // Lights up the button for the section currently on screen.
+  function markPhoneNav(){
+    var line = window.innerHeight * 0.35;
+    var atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+    var best = null, bestTop = -Infinity;
+    var btns = Array.prototype.slice.call(phoneNav.querySelectorAll("button"));
+    btns.forEach(function(b){
+      var go = b.getAttribute("data-go");
+      if(go === "find") return;
+      var top = document.querySelector(go).getBoundingClientRect().top;
+      if((top <= line || (atEnd && top < window.innerHeight * 0.8)) && top > bestTop){ bestTop = top; best = b; }
+    });
+    btns.forEach(function(b){ b.classList.toggle("on", b === best); });
+  }
+  phoneNav.addEventListener("click", function(e){
+    var b = e.target.closest("button[data-go]");
+    if(!b) return;
+    var go = b.getAttribute("data-go");
+    if(go === "find"){ findPassengerBtn.click(); return; }
+    if(go === ".app"){ window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    document.querySelector(go).scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  window.addEventListener("scroll", markPhoneNav, { passive: true });
+  // While the keyboard is open the bar would sit in the way, so it hides.
+  if(window.visualViewport){
+    window.visualViewport.addEventListener("resize", function(){
+      phoneNav.classList.toggle("kb-open", window.innerHeight - window.visualViewport.height * window.visualViewport.scale > 150);
+    });
+  }
+
   // Applies (or removes) the guest-mode restrictions to the parts of the
   // page that sell tickets, add pickups, or clear a day's data. Everything
   // else (the log, pickup list, stats, printable sheets, CSV export) stays
@@ -1603,6 +1741,7 @@
       signOutSellerBtn.hidden = !(authMode === "full" && currentSeller);
       if(signOutSellerLabel && currentSeller) signOutSellerLabel.textContent = "Sign out (" + currentSeller.name + ")";
     }
+    renderPhoneNav();
     // Guest mode reads live from the Google Sheet (the one place every
     // device's sales end up) instead of this device's own local storage,
     // since a guest checking in from a different phone has no local sales
@@ -3825,6 +3964,46 @@
     });
   }
 
+  // One row of "All travellers", for both full access and guest mode. On a
+  // laptop it is a table row (ticket number and time sit under the name so
+  // everything fits without sliding). On a phone the stylesheet turns the
+  // same row into a card: .card-amt and .card-info only show there.
+  function logRowHtml(r, fareCell, actionCell){
+    var ticket = r.kind === "ticket";
+    var sent = ticket ? r.moneySent : r.paid;
+    var hasBus = r.bus && r.bus !== "—" && r.bus !== "-";
+    var amt, cls;
+    if(ticket){
+      cls = sent ? "is-sent" : (r.paid ? "is-paid" : "is-unpaid");
+      amt = (sent ? "Sent " : (r.paid ? "" : "Not paid ")) + fmtMoney(r.fare);
+    } else {
+      // Staff see a pickup's fare in the Fare box below, so it isn't repeated.
+      cls = sent ? "is-sent" : "is-unpaid";
+      amt = (sent ? "Sent" : "Not paid") + (isGuest() && r.fare ? " " + fmtMoney(r.fare) : "");
+    }
+    var info = [ticket ? "Ticket" : "Pickup"];
+    if(r.phone) info.push(r.phone);
+    if(hasBus) info.push(r.bus);
+    if(r.soldBy) info.push("Sold by " + r.soldBy);
+    return '<tr>' +
+      '<td class="c-seat">' + escapeHtml(r.seat || "—") + '</td>' +
+      '<td class="c-pass">' +
+        '<span class="c-name">' + escapeHtml(r.name) + '</span>' +
+        (ticket && !r.paid ? '<span class="tk-notpaid-badge">Not paid</span>' : '') +
+        (ticket && r.moneySent ? '<span class="tk-sent-badge">Sent</span>' : '') +
+        '<span class="card-amt ' + cls + '">' + escapeHtml(amt) + '</span>' +
+        '<div class="c-sub">' + escapeHtml(r.ticketNo + (r.time ? " · " + r.time : "")) + '</div>' +
+        '<div class="c-sub card-info">' + escapeHtml(info.join(" · ")) + '</div>' +
+      '</td>' +
+      '<td class="c-type">' + (ticket ? "Ticket" : "Pickup") + '</td>' +
+      '<td class="c-phone">' + (r.phone ? escapeHtml(r.phone) : "—") + '</td>' +
+      '<td class="c-bus">' + escapeHtml(r.bus) + '</td>' +
+      '<td class="c-sold">' + (r.soldBy ? escapeHtml(r.soldBy) : "—") + '</td>' +
+      '<td class="c-fare">' + fareCell + '</td>' +
+      '<td class="c-act">' + actionCell + '</td>' +
+    '</tr>';
+  }
+
   // Guest view of the log — reads whatever's cached (or currently loading)
   // for this route+date from the Sheet instead of local storage. Read-only:
   // no reprint/cancel/mark-paid buttons, since a guest can't act on any of
@@ -3833,13 +4012,13 @@
     var entry = getCacheEntry(currentRoute, day);
     if(entry.state === "idle") triggerRemoteFetch(currentRoute, day);
     if(entry.state === "loading"){
-      logBody.innerHTML = '<tr class="empty-row"><td colspan="11">Loading from the Sheet…</td></tr>';
+      logBody.innerHTML = '<tr class="empty-row"><td colspan="8">Loading from the Sheet…</td></tr>';
       logCount.textContent = ""; logTotal.textContent = "";
       logSentFooter.hidden = true; logNextSeat.textContent = "";
       return;
     }
     if(entry.state === "error"){
-      logBody.innerHTML = '<tr class="empty-row"><td colspan="11">Couldn’t reach the Sheet — check your internet connection, then tap Refresh.</td></tr>';
+      logBody.innerHTML = '<tr class="empty-row"><td colspan="8">Couldn’t reach the Sheet — check your internet connection, then tap Refresh.</td></tr>';
       logCount.textContent = ""; logTotal.textContent = "";
       logSentFooter.hidden = true; logNextSeat.textContent = "";
       return;
@@ -3870,28 +4049,13 @@
       var emptyMsg = filterSlot === null
         ? "No travellers recorded on this date yet."
         : "No travellers on " + ordinalBus(filterSlot + 1).toLowerCase() + " yet for this date.";
-      logBody.innerHTML = '<tr class="empty-row"><td colspan="11">' + emptyMsg + '</td></tr>';
+      logBody.innerHTML = '<tr class="empty-row"><td colspan="8">' + emptyMsg + '</td></tr>';
     } else {
       logBody.innerHTML = rows.map(function(r){
         var fareCell = r.kind === "ticket"
           ? fmtMoney(r.fare)
           : (fmtMoney(r.fare) + (r.paid ? ' <span class="tk-sent-badge">Sent</span>' : ''));
-        return '<tr>' +
-          '<td>' + (r.seat || "—") + '</td>' +
-          '<td>' + r.time + '</td>' +
-          '<td>' + r.ticketNo + '</td>' +
-          '<td>' + escapeHtml(r.name) +
-            (r.kind === "ticket" && !r.paid ? '<span class="tk-notpaid-badge">Not paid</span>' : '') +
-            (r.kind === "ticket" && r.moneySent ? '<span class="tk-sent-badge">Sent</span>' : '') +
-          '</td>' +
-          '<td>' + (r.kind === "ticket" ? "Ticket" : "Pickup") + '</td>' +
-          '<td>' + escapeHtml(r.where) + '</td>' +
-          '<td>' + (r.phone ? escapeHtml(r.phone) : "—") + '</td>' +
-          '<td>' + r.bus + '</td>' +
-          '<td>' + (r.soldBy ? escapeHtml(r.soldBy) : "—") + '</td>' +
-          '<td>' + fareCell + '</td>' +
-          '<td></td>' +
-        '</tr>';
+        return logRowHtml(r, fareCell, '');
       }).join("");
     }
 
@@ -3925,6 +4089,8 @@
   function renderLog(){
     var day = logDate.value || todayStr();
     renderLogBusSelect(day);
+    // Kumasi takes no passenger phone numbers, so it has no Phone column.
+    document.getElementById("logTable").classList.toggle("no-phone", currentRoute === "kumasi");
     var filterVal = logBusSelect.value; // "all" or a slot index as a string
     var filterSlot = filterVal === "all" ? null : parseInt(filterVal, 10);
 
@@ -3963,7 +4129,7 @@
       var emptyMsg = filterSlot === null
         ? "No travellers recorded on this date yet."
         : "No travellers on " + ordinalBus(filterSlot + 1).toLowerCase() + " yet for this date.";
-      logBody.innerHTML = '<tr class="empty-row"><td colspan="11">' + emptyMsg + '</td></tr>';
+      logBody.innerHTML = '<tr class="empty-row"><td colspan="8">' + emptyMsg + '</td></tr>';
     } else {
       logBody.innerHTML = rows.map(function(r){
         var guestRow = isGuest();
@@ -3979,7 +4145,7 @@
             // Not paid yet — the money can come in either as cash (Mark
             // paid) or by mobile money (Mark sent), so both are offered.
             fareCell = '<div class="pk-fare-cell">' +
-                '<span>' + fmtMoney(r.fare) + '</span>' +
+                '<span class="c-plain">' + fmtMoney(r.fare) + '</span>' +
                 '<button type="button" class="pk-paid-btn" data-ticket-id="' + r.id + '">Mark paid</button>' +
                 '<button type="button" class="pk-sent-btn" data-ticket-id="' + r.id + '">Mark sent</button>' +
               '</div>';
@@ -3990,11 +4156,11 @@
             // that was simply paid in cash at issue time gets no button
             // here, since that was a deliberate, correct entry.
             fareCell = '<div class="pk-fare-cell">' +
-                '<span>' + fmtMoney(r.fare) + '</span>' +
+                '<span class="c-plain">' + fmtMoney(r.fare) + '</span>' +
                 '<button type="button" class="pk-undo-btn" data-ticket-id="' + r.id + '" title="Money never actually came in? Undo back to Not paid">Undo</button>' +
               '</div>';
           } else {
-            fareCell = fmtMoney(r.fare);
+            fareCell = '<span class="c-plain">' + fmtMoney(r.fare) + '</span>';
           }
         } else if(guestRow){
           fareCell = (r.fare != null ? fmtMoney(r.fare) : "—") + (r.paid ? ' <span class="tk-sent-badge">Sent</span>' : '');
@@ -4007,22 +4173,7 @@
             '</button>' +
           '</div>';
         }
-        return '<tr>' +
-          '<td>' + (r.seat || "—") + '</td>' +
-          '<td>' + r.time + '</td>' +
-          '<td>' + r.ticketNo + '</td>' +
-          '<td>' + escapeHtml(r.name) +
-            (r.kind === "ticket" && !r.paid ? '<span class="tk-notpaid-badge">Not paid</span>' : '') +
-            (r.kind === "ticket" && r.moneySent ? '<span class="tk-sent-badge">Sent</span>' : '') +
-          '</td>' +
-          '<td>' + (r.kind === "ticket" ? "Ticket" : "Pickup") + '</td>' +
-          '<td>' + escapeHtml(r.where) + '</td>' +
-          '<td>' + (r.phone ? escapeHtml(r.phone) : "—") + '</td>' +
-          '<td>' + r.bus + '</td>' +
-          '<td>' + (r.soldBy ? escapeHtml(r.soldBy) : "—") + '</td>' +
-          '<td>' + fareCell + '</td>' +
-          '<td>' + actionCell + '</td>' +
-        '</tr>';
+        return logRowHtml(r, fareCell, actionCell);
       }).join("");
     }
 
@@ -5557,7 +5708,8 @@
     if(slides.length) step(); else finish();
   })();
 
-  fName.focus();
+  // On a phone this would jump the page past the totals, so laptop only.
+  if(!window.matchMedia("(max-width:720px)").matches) fName.focus();
 })();
 </script>
 <script>
