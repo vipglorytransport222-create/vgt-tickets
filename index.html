@@ -115,6 +115,7 @@
     color:var(--ink); font-family:'Oswald',sans-serif; font-weight:700; letter-spacing:.03em;
     text-transform:uppercase; font-size:.85rem; cursor:pointer; box-shadow:var(--shadow);
   }
+  .bus-chips[hidden]{ display:none; }
   .bus-chip:hover{ border-color:var(--gold); }
   .bus-chip.on{ background:var(--red); color:#fdf3e4; border-color:var(--red); }
   .top-bus-row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
@@ -460,14 +461,7 @@
   .capacity-hint{ font-size:.78rem; color:var(--muted); font-weight:600; padding-bottom:11px; }
   .capacity-hint.is-full{ color:var(--red); }
 
-  .free-seats-row{ margin:-6px 0 14px; }
-  .free-seats-strip{
-    display:block; width:100%; text-align:left; background:var(--surface-2); border:1px solid var(--border);
-    border-radius:8px; padding:8px 12px; font-size:.82rem; font-weight:600; color:var(--ink);
-    font-variant-numeric:tabular-nums; cursor:pointer;
-  }
-  .free-seats-strip:hover{ border-color:var(--red); }
-  .free-seats-strip.is-full{ color:var(--red); }
+  .free-seats-row{ margin:0 0 4px; }
   .bus-switch-row{ display:flex; align-items:flex-end; gap:10px; margin-bottom:10px; }
   .bus-select-label{
     display:flex; flex-direction:column; gap:6px; font-size:.78rem; font-weight:600; color:var(--muted);
@@ -848,6 +842,7 @@
   <div class="modal-box" role="dialog" aria-modal="true">
     <div class="modal-title" id="pkAddTitle">Add riders</div>
     <div class="modal-body" id="pkAddSub" style="margin-bottom:10px"></div>
+    <div class="bus-chips" id="pkAddBuses" style="margin-bottom:12px" hidden></div>
     <div class="pkadd-row">
       <label>Start seat
         <input id="pkAddSeat" type="text" inputmode="numeric" autocomplete="off">
@@ -1092,6 +1087,9 @@
   <div class="layout">
     <div class="panel entry-panel">
       <h2>Issue a Ticket</h2>
+      <div class="free-seats-row" id="freeSeatsRow">
+        <div class="pk-free-seats" id="freeSeatsStrip"></div>
+      </div>
       <div class="bus-switch-row">
         <label class="bus-select-label">Selling for
           <select id="busSelect"></select>
@@ -1111,9 +1109,6 @@
           <input id="busFare" type="number" min="0" step="1" placeholder="Set today's fare">
         </label>
         <span class="capacity-hint" id="busFareHint"></span>
-      </div>
-      <div class="free-seats-row" id="freeSeatsRow">
-        <button type="button" class="free-seats-strip" id="freeSeatsStrip" title="Tap to see every free seat on this bus"></button>
       </div>
       <form id="ticketForm">
         <label>Passenger name
@@ -2802,7 +2797,7 @@
   // form itself uses to block double-booking, so it can never show a seat
   // that's actually sold. Shows the first 5 by default; tapping it shows
   // every free seat, for the rarer 4-5-seats-at-once phone call.
-  var freeSeatsExpanded = false;
+  var freeSeatsExpanded = {}; // slot -> true when that bus's line is expanded
   function freeSeatsList(day, slot){
     var cap = getCapacityFor(day, slot);
     if(!cap) return null;
@@ -2825,33 +2820,40 @@
     }
     return free;
   }
+  // One tappable "Free seats: ..." line — shared by Issue a Ticket and
+  // Pickup points so both always read the same.
+  function freeSeatLineHtml(day, slot, label, expanded){
+    var free = freeSeatsList(day, slot);
+    if(free === null){
+      return '<button type="button" class="pk-free-line" disabled>' + label + (isGuest() ? 'Seats not set for this bus' : 'Set capacity to see free seats') + '</button>';
+    }
+    if(free.length === 0){
+      return '<button type="button" class="pk-free-line is-full" disabled>' + label + '🚫 Full — no free seats</button>';
+    }
+    var shown = expanded ? free : free.slice(0, 5);
+    var hidden = free.length - shown.length;
+    var text = label + 'Free seats: ' + shown.join(", ") +
+      (hidden > 0 ? ' … (' + hidden + ' more — tap to see all)' : (expanded && free.length > 5 ? ' (tap to collapse)' : ''));
+    return '<button type="button" class="pk-free-line" data-slot="' + slot + '">' + escapeHtml(text) + '</button>';
+  }
+  // Top of Issue a Ticket: the bus being sold, or one line per bus when the
+  // top "Showing" row is on All buses.
   function refreshFreeSeatsStrip(){
     if(!freeSeatsStrip) return;
     var day = fDate.value || todayStr();
-    var slot = getActiveSlot(day);
-    var free = freeSeatsList(day, slot);
-    freeSeatsStrip.classList.remove("is-full");
-    if(free === null){
-      freeSeatsStrip.textContent = "Set a capacity above to see free seats";
-      freeSeatsStrip.disabled = true;
-      return;
-    }
-    freeSeatsStrip.disabled = false;
-    if(free.length === 0){
-      freeSeatsExpanded = false;
-      freeSeatsStrip.textContent = "🚫 Bus is full — no free seats";
-      freeSeatsStrip.classList.add("is-full");
-      return;
-    }
-    var shown = freeSeatsExpanded ? free : free.slice(0, 5);
-    var hiddenCount = free.length - shown.length;
-    freeSeatsStrip.textContent = "Free seats: " + shown.join(", ") +
-      (hiddenCount > 0 ? " … (" + hiddenCount + " more — tap to see all)" :
-        (freeSeatsExpanded && free.length > 5 ? " (tap to collapse)" : ""));
+    var slots = topBusView === "all"
+      ? ensureBusesForDate(day).map(function(_, i){ return i; })
+      : [getActiveSlot(day)];
+    freeSeatsStrip.innerHTML = slots.map(function(slot){
+      return freeSeatLineHtml(day, slot, ordinalBus(slot + 1) + " — ", !!freeSeatsExpanded[slot]);
+    }).join("");
   }
   if(freeSeatsStrip){
-    freeSeatsStrip.addEventListener("click", function(){
-      freeSeatsExpanded = !freeSeatsExpanded;
+    freeSeatsStrip.addEventListener("click", function(e){
+      var btn = e.target.closest ? e.target.closest("button[data-slot]") : null;
+      if(!btn) return;
+      var slot = parseInt(btn.getAttribute("data-slot"), 10);
+      freeSeatsExpanded[slot] = !freeSeatsExpanded[slot];
       refreshFreeSeatsStrip();
     });
   }
@@ -2920,15 +2922,28 @@
     mfBus.value = valid ? prevValue : String(getActiveSlot(day));
   }
 
+  // The bus new pickup riders go on: whichever bus button is on in Pickup
+  // points. null = "All buses" with more than one bus, so the pop-up asks.
+  function pickupTargetSlot(day){
+    var list = ensureBusesForDate(day);
+    var n = parseInt(pickupBusFilter.value, 10);
+    if(n >= 0 && n < list.length) return n;
+    return list.length === 1 ? 0 : null;
+  }
   function updatePickupBusHint(){
     // Pickup Points has its own Date field (pkDate) — normally it tracks
     // the ticket form's Travel date automatically, but can be set directly.
     var day = pkDate.value || todayStr();
-    var slot = getActiveSlot(day);
+    var slot = pickupTargetSlot(day);
+    pickupBusHint.hidden = isGuest(); // guests only look, they can't add
+    var dayPart = day === todayStr() ? "" : ", for " + fmtDateSlash(day);
+    if(slot === null){
+      pickupBusHint.textContent = "All buses — tap a place, then choose the bus" + dayPart + ".";
+      return;
+    }
     var list = ensureBusesForDate(day);
     var label = ordinalBus(slot + 1) + (list[slot] ? " (" + list[slot] + ")" : "");
-    pickupBusHint.textContent = "Adding riders to " + label +
-      (day === todayStr() ? "" : ", for " + fmtDateSlash(day)) + ".";
+    pickupBusHint.textContent = "Adding riders to " + label + dayPart + ".";
   }
 
   function switchToSlot(day, idx){
@@ -2942,7 +2957,7 @@
     busFare.value = getFareFor(day, idx) || "";
     fFare.value = getFareFor(day, idx) || "";
     refreshBusFareHint();
-    freeSeatsExpanded = false;
+    freeSeatsExpanded = {};
     refreshCapacityHint();
     renderBusSelect();
     updatePickupBusHint();
@@ -3007,6 +3022,7 @@
       return '<button type="button" class="bus-chip' + (String(i) === topBusView ? ' on' : '') + '" data-bus="' + i + '">' + escapeHtml(ordinalBus(i + 1)) + '</button>';
     }).join("");
     topBusRow.innerHTML = html;
+    refreshFreeSeatsStrip();
   }
   // Pushes the chosen view into the sections that have their own bus
   // control (All travellers log, Pickup points), whatever date they're on.
@@ -4109,22 +4125,10 @@
     var entry = guest ? getCacheEntry(currentRoute, day) : null;
     pickupFreeSeats.innerHTML = slots.map(function(slot){
       var label = single ? "" : ordinalBus(slot + 1) + " — ";
-      var free = freeSeatsList(day, slot);
       if(guest && entry && entry.state !== "ready" && entry.state !== "error"){
         return '<button type="button" class="pk-free-line" disabled>' + label + 'Loading free seats…</button>';
       }
-      if(free === null){
-        return '<button type="button" class="pk-free-line" disabled>' + label + (guest ? 'Seats not set for this bus' : 'Set capacity to see free seats') + '</button>';
-      }
-      if(free.length === 0){
-        return '<button type="button" class="pk-free-line is-full" disabled>' + label + '🚫 Full — no free seats</button>';
-      }
-      var expanded = !!pkFreeExpanded[slot];
-      var shown = expanded ? free : free.slice(0, 5);
-      var hidden = free.length - shown.length;
-      var text = label + 'Free seats: ' + shown.join(", ") +
-        (hidden > 0 ? ' … (' + hidden + ' more — tap to see all)' : (expanded && free.length > 5 ? ' (tap to collapse)' : ''));
-      return '<button type="button" class="pk-free-line" data-slot="' + slot + '">' + escapeHtml(text) + '</button>';
+      return freeSeatLineHtml(day, slot, label, !!pkFreeExpanded[slot]);
     }).join("");
   }
   if(pickupFreeSeats){
@@ -4141,7 +4145,7 @@
       var btn = e.target.closest ? e.target.closest("button[data-bus]") : null;
       if(!btn) return;
       pickupBusFilter.value = btn.getAttribute("data-bus");
-      renderPickups(); // view only — nothing else changes
+      renderPickups(); // riders are now added to this bus; the ticket counter's bus stays put
     });
   }
 
@@ -4153,6 +4157,7 @@
     var day = pkDate.value || todayStr();
     var today = todayStr();
     renderPickupBusFilter(day);
+    updatePickupBusHint();
     var filterVal = pickupBusFilter.value || "all";
     var filterSlot = filterVal === "all" ? null : parseInt(filterVal, 10);
     var allForDay = pickupsForDisplay(day);
@@ -4487,7 +4492,9 @@
   var pkAddPhone = document.getElementById("pkAddPhone");
   var pkAddError = document.getElementById("pkAddError");
   var pkAddConfirm = document.getElementById("pkAddConfirm");
+  var pkAddBuses = document.getElementById("pkAddBuses");
   var pkAddPlace = null;
+  var pkAddSlot = null; // bus the pop-up is adding to; null = not chosen yet
   digitsOnly10(pkAddPhone);
 
   function pkAddCountVal(){
@@ -4522,9 +4529,14 @@
   }
   function refreshPkAddHint(){
     var day = pkDate.value || todayStr();
-    var slot = getActiveSlot(day);
+    var slot = pkAddSlot;
     var count = pkAddCountVal();
     pkAddConfirm.textContent = count === 1 ? "Add rider" : "Add " + count + " riders";
+    if(slot === null){
+      pkAddHint.textContent = "Choose the bus first.";
+      pkAddError.textContent = "";
+      return;
+    }
     var plan = planSeatRun(day, slot, pkAddSeat.value, count);
     if(plan.error){
       pkAddHint.textContent = "Seats: —";
@@ -4534,27 +4546,46 @@
       pkAddError.textContent = "";
     }
   }
+  function setPkAddSlot(slot){
+    var day = pkDate.value || todayStr();
+    pkAddSlot = slot;
+    pkAddSub.textContent = slot === null ? "Which bus?" : "Adding to " + ordinalBus(slot + 1);
+    pkAddSeat.value = slot === null ? "" : suggestSeatForSlot(day, slot);
+    Array.prototype.forEach.call(pkAddBuses.querySelectorAll("button[data-bus]"), function(b){
+      b.classList.toggle("on", b.getAttribute("data-bus") === String(slot));
+    });
+    refreshPkAddHint();
+  }
   function openPkAdd(place){
     var day = pkDate.value || todayStr();
-    var slot = getActiveSlot(day);
+    var slot = pickupTargetSlot(day);
     pkAddPlace = place;
     pkAddTitle.textContent = place;
-    pkAddSub.textContent = "Adding to " + ordinalBus(slot + 1);
-    pkAddSeat.value = suggestSeatForSlot(day, slot);
     pkAddCount.value = "1";
     pkAddPhone.value = "";
     pkAddPhoneRow.hidden = true; // the contact for a pickup place is its agent number (Agent contacts)
-    pkAddError.textContent = "";
-    refreshPkAddHint();
+    // On "All buses" the pop-up asks which bus, so nobody lands on the wrong one.
+    pkAddBuses.hidden = slot !== null;
+    pkAddBuses.innerHTML = slot !== null ? "" : ensureBusesForDate(day).map(function(_, i){
+      return '<button type="button" class="bus-chip" data-bus="' + i + '">' + escapeHtml(ordinalBus(i + 1)) + '</button>';
+    }).join("");
+    setPkAddSlot(slot);
     pkAddOverlay.hidden = false;
-    pkAddSeat.focus();
-    try{ pkAddSeat.select(); }catch(e){}
+    if(slot !== null){
+      pkAddSeat.focus();
+      try{ pkAddSeat.select(); }catch(e){}
+    }
   }
+  pkAddBuses.addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-bus]");
+    if(btn) setPkAddSlot(parseInt(btn.getAttribute("data-bus"), 10));
+  });
   function closePkAdd(){ pkAddOverlay.hidden = true; pkAddPlace = null; }
   function confirmPkAdd(){
     if(!pkAddPlace) return;
     var day = pkDate.value || todayStr();
-    var slot = getActiveSlot(day);
+    var slot = pkAddSlot;
+    if(slot === null){ pkAddError.textContent = "Choose the bus first."; return; }
     var bus = ensureBusesForDate(day)[slot] || "";
     var count = pkAddCountVal();
     var phoneVal = "";
