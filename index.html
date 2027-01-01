@@ -614,6 +614,17 @@
   .phone-nav{ display:none; }
   /* Find passenger results — cards on every screen, the pop-up is narrow */
   #findModalBody{ max-height:52vh; overflow-y:auto; white-space:normal; }
+  /* Counter tickets vs pickup riders in the log: grey tag / purple tag + edge */
+  .kind-tag{ display:inline-block; border-radius:6px; padding:2px 7px; font-size:.62rem; font-weight:800;
+    letter-spacing:.05em; margin-right:6px; vertical-align:1px; text-transform:uppercase; }
+  .kind-tag.tk{ background:#e6dccb; color:#5a4c3b; }
+  .kind-tag.pk{ background:#7a3fb0; color:#fff; }
+  .log-table tr.pk-row{ background:rgba(122,63,176,.08); }
+  .log-table tr.pk-row td:first-child{ box-shadow:inset 6px 0 0 #7a3fb0; }
+  .kind-row{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0 0 10px; }
+  .kind-row .top-bus-label{ margin:0; }
+  .bus-chip.on.k-pickup{ background:#7a3fb0; border-color:#7a3fb0; }
+  .bus-chip.on.k-ticket{ background:#6b5d4d; border-color:#6b5d4d; }
   .find-card{
     display:flex; gap:11px; align-items:flex-start; border:1px solid var(--border); border-radius:12px;
     background:var(--surface-2); padding:10px; margin-bottom:8px;
@@ -760,10 +771,14 @@
     .log-table td{ border:none; padding:0; }
     .log-table .empty-row{ display:block; }
     .log-table .empty-row td{ display:block; padding:16px 8px; }
+    .log-table tr.pk-row{ border-left:6px solid #7a3fb0; background:rgba(122,63,176,.08); }
+    .log-table tr.pk-row td:first-child{ box-shadow:none; }
+    .log-table tr.pk-row .c-seat{ background:#7a3fb0; }
     .log-table .c-seat{
       min-height:44px; border-radius:10px; background:var(--red); color:#fdf3e4; font-weight:700; font-size:1.15rem;
       display:flex; align-items:center; justify-content:center; white-space:normal; overflow-wrap:anywhere;
     }
+    .log-table tr.pk-row .c-seat{ background:#7a3fb0; }
     .log-table .c-pass{ grid-column:2 / -1; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:8px; }
     .log-table .c-name{ font-weight:700; font-size:1rem; }
     .log-table .c-pass .tk-notpaid-badge, .log-table .c-pass .tk-sent-badge{ display:none; }
@@ -1317,6 +1332,10 @@
     </div>
     <p class="hint" id="guestLogHint" hidden>Showing live data from the shared Sheet — refreshes automatically, or tap Refresh above any time.</p>
     <p class="hint" id="normalLogHint">Sorted by seat number, seat 1 first — a gap in the sequence is the next seat free to sell. Pick a bus above to see just its travellers.</p>
+    <div class="kind-row">
+      <span class="top-bus-label">Show</span>
+      <div class="bus-chips" id="logKindRow"></div>
+    </div>
     <div class="table-wrap">
       <table class="log-table" id="logTable">
         <thead>
@@ -4033,14 +4052,15 @@
     if(r.phone) info.push(r.phone);
     if(hasBus) info.push(r.bus);
     if(r.soldBy) info.push("Sold by " + r.soldBy);
-    return '<tr>' +
+    var kindTag = ticket ? '<span class="kind-tag tk">Counter</span>' : '<span class="kind-tag pk">Pickup</span>';
+    return '<tr class="' + (ticket ? 'tk-row' : 'pk-row') + '">' +
       '<td class="c-seat">' + escapeHtml(r.seat || "—") + '</td>' +
       '<td class="c-pass">' +
         '<span class="c-name">' + escapeHtml(r.name) + '</span>' +
         (ticket && !r.paid ? '<span class="tk-notpaid-badge">Not paid</span>' : '') +
         (ticket && r.moneySent ? '<span class="tk-sent-badge">Sent</span>' : '') +
         '<span class="card-amt ' + cls + '">' + escapeHtml(amt) + '</span>' +
-        '<div class="c-sub">' + escapeHtml(r.ticketNo + (r.time ? " · " + r.time : "")) + '</div>' +
+        '<div class="c-sub">' + kindTag + escapeHtml(r.ticketNo + (r.time ? " · " + r.time : "")) + '</div>' +
         '<div class="c-sub card-info">' + escapeHtml(info.join(" · ")) + '</div>' +
       '</td>' +
       '<td class="c-type">' + (ticket ? "Ticket" : "Pickup") + '</td>' +
@@ -4056,6 +4076,25 @@
   // for this route+date from the Sheet instead of local storage. Read-only:
   // no reprint/cancel/mark-paid buttons, since a guest can't act on any of
   // this anyway.
+  // Everyone / Counter tickets / Pickup riders buttons above the log.
+  var logKindFilter = "all";
+  var LOG_KINDS = [["all", "Everyone", ""], ["ticket", "Counter", "k-ticket"], ["pickup", "Pickup", "k-pickup"]];
+  function renderLogKindRow(){
+    var row = document.getElementById("logKindRow");
+    if(!row) return;
+    row.innerHTML = LOG_KINDS.map(function(k){
+      return '<button type="button" class="bus-chip ' + k[2] + (logKindFilter === k[0] ? ' on' : '') + '" data-kind="' + k[0] + '">' + k[1] + '</button>';
+    }).join("");
+  }
+  document.getElementById("logKindRow").addEventListener("click", function(e){
+    var b = e.target.closest("button[data-kind]");
+    if(!b) return;
+    logKindFilter = b.getAttribute("data-kind");
+    renderLogKindRow();
+    renderLog();
+  });
+  renderLogKindRow();
+
   function renderGuestLog(day, filterSlot){
     var entry = getCacheEntry(currentRoute, day);
     if(entry.state === "idle") triggerRemoteFetch(currentRoute, day);
@@ -4092,9 +4131,14 @@
       var sb = b.seat && !isNaN(parseInt(b.seat,10)) ? parseInt(b.seat,10) : Infinity;
       return sa - sb;
     });
+    if(logKindFilter !== "all"){
+      rows = rows.filter(function(r){ return r.kind === logKindFilter; });
+    }
 
     if(rows.length === 0){
-      var emptyMsg = filterSlot === null
+      var emptyMsg = logKindFilter === "pickup" ? "No pickup riders here yet."
+        : logKindFilter === "ticket" ? "No counter tickets here yet."
+        : filterSlot === null
         ? "No travellers recorded on this date yet."
         : "No travellers on " + ordinalBus(filterSlot + 1).toLowerCase() + " yet for this date.";
       logBody.innerHTML = '<tr class="empty-row"><td colspan="8">' + emptyMsg + '</td></tr>';
@@ -4172,9 +4216,16 @@
       if(sa !== sb) return sa - sb;
       return a.createdAt.localeCompare(b.createdAt);
     });
+    if(logKindFilter !== "all"){
+      rows = rows.filter(function(r){ return r.kind === logKindFilter; });
+      ticketRows = rows.filter(function(r){ return r.kind === "ticket"; });
+      pickupRows = rows.filter(function(r){ return r.kind === "pickup"; });
+    }
 
     if(rows.length === 0){
-      var emptyMsg = filterSlot === null
+      var emptyMsg = logKindFilter === "pickup" ? "No pickup riders here yet."
+        : logKindFilter === "ticket" ? "No counter tickets here yet."
+        : filterSlot === null
         ? "No travellers recorded on this date yet."
         : "No travellers on " + ordinalBus(filterSlot + 1).toLowerCase() + " yet for this date.";
       logBody.innerHTML = '<tr class="empty-row"><td colspan="8">' + emptyMsg + '</td></tr>';
