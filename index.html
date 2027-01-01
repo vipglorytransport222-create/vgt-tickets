@@ -2284,9 +2284,13 @@
   // why this is timestamp-based rather than relying on the browser to
   // forget a closed tab's session on its own.
   var lastActivityTouch = 0;
+  // The page can scroll by itself while it opens (focus, layout). That is not
+  // the person doing anything, so activity only counts from 1.5s after load.
+  var activityArmedAt = Date.now() + 1500;
   function onUserActivity(){
     if(!authMode) return;
     var now = Date.now();
+    if(now < activityArmedAt) return;
     if(now - lastActivityTouch < 5000) return; // throttle to at most once/5s
     lastActivityTouch = now;
     touchAuthActivity();
@@ -2310,6 +2314,7 @@
     }catch(e){}
   }
   setInterval(checkIdleLogout, 15000);
+  setTimeout(checkIdleLogout, 0); // check straight away when the app opens
   document.addEventListener("visibilitychange", function(){
     if(document.visibilityState === "visible") checkIdleLogout();
   });
@@ -2756,6 +2761,15 @@
     if(typeof t.busSlot !== "number") return "";
     var list = ensureBusesForDate(t.date);
     return list[t.busSlot] || "";
+  }
+
+  // Pickup riders follow the bus plate the same way tickets do: if the plate
+  // wasn't known when the rider was added, it fills in once it is typed.
+  function pickupBusNo(p){
+    if(p.bus && p.bus !== "-") return p.bus;
+    if(typeof p.busSlot !== "number") return "";
+    var list = ensureBusesForDate(p.date);
+    return list[p.busSlot] || "";
   }
 
   // Driver names, one per bus slot per date — kept alongside busesStore
@@ -3919,7 +3933,7 @@
         results.push({
           date: p.date, busSlot: p.busSlot, seat: p.seatNo, time: p.time,
           ticketNo: p.ticketNo, name: p.place, phone: p.phone,
-          bus: p.bus, fare: p.fare,
+          bus: pickupBusNo(p), fare: p.fare,
           paidStatus: p.paid ? "Sent" : "Not paid"
         });
       });
@@ -4148,7 +4162,7 @@
     }).map(function(p){
       return {
         kind: "pickup", id: p.id, time: p.time, ticketNo: p.ticketNo || "—", name: p.name,
-        where: p.place + " (pickup)", phone: p.phone || "", bus: p.bus || "—", seat: (p.seatNo || "").trim(),
+        where: p.place + " (pickup)", phone: p.phone || "", bus: pickupBusNo(p) || "—", seat: (p.seatNo || "").trim(),
         fare: p.fare, paid: !!p.paid, createdAt: p.createdAt, soldBy: p.soldBy || ""
       };
     });
@@ -4506,6 +4520,7 @@
       where: place,
       phone: phone || "-",
       bus: bus || "-",
+      busFollows: !bus,
       driver: (ensureDriversForDate(day)[slot] || "").trim(),
       capacity: getCapacityFor(day, slot) || 0,
       defaultFare: getFareFor(day, slot) || 0,
@@ -5588,7 +5603,7 @@
       return ["Ticket", t.ticketNo, t.time, csvSafe(t.name), csvSafe(t.from + " to " + t.to), csvSafe(t.phone || ""), csvSafe(effectiveBusNo(t)), csvSafe(t.seatNo), t.fare, status].join(",");
     });
     var pickupLines = pickupsForDate(day).map(function(p){
-      return ["Pickup", (p.ticketNo || "—"), p.time, csvSafe(p.name), csvSafe(p.place), csvSafe(p.phone || ""), csvSafe(p.bus || "—"), csvSafe(p.seatNo), (p.fare != null ? p.fare : ""), (p.paid ? "Sent" : "")].join(",");
+      return ["Pickup", (p.ticketNo || "—"), p.time, csvSafe(p.name), csvSafe(p.place), csvSafe(p.phone || ""), csvSafe(pickupBusNo(p) || "—"), csvSafe(p.seatNo), (p.fare != null ? p.fare : ""), (p.paid ? "Sent" : "")].join(",");
     });
     var header = "Type,Ticket No,Time,Passenger,Where,Phone,Bus No,Seat No,Fare,Paid\n";
     var csv = header + ticketLines.concat(pickupLines).join("\n") + "\n";
