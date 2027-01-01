@@ -462,7 +462,9 @@
   .capacity-hint{ font-size:.78rem; color:var(--muted); font-weight:600; padding-bottom:11px; }
   .capacity-hint.is-full{ color:var(--red); }
 
-  .free-seats-row{ margin:0 0 4px; }
+  .free-seats-row{ margin:-6px 0 14px; }
+  .free-seats-row .pk-free-seats{ margin:0; }
+  .top-free-seats{ margin:-6px 0 0; }
   .bus-switch-row{ display:flex; align-items:flex-end; gap:10px; margin-bottom:10px; }
   .bus-select-label{
     display:flex; flex-direction:column; gap:6px; font-size:.78rem; font-weight:600; color:var(--muted);
@@ -610,6 +612,23 @@
   .log-table.no-phone .c-phone{ display:none; }
   .card-amt, .card-info{ display:none; }
   .phone-nav{ display:none; }
+  /* Find passenger results — cards on every screen, the pop-up is narrow */
+  #findModalBody{ max-height:52vh; overflow-y:auto; white-space:normal; }
+  .find-card{
+    display:flex; gap:11px; align-items:flex-start; border:1px solid var(--border); border-radius:12px;
+    background:var(--surface-2); padding:10px; margin-bottom:8px;
+  }
+  .find-seat{
+    flex:0 0 46px; min-height:46px; border-radius:10px; background:var(--red); color:#fdf3e4; font-weight:700;
+    font-size:1.1rem; line-height:1.15; display:flex; flex-direction:column; align-items:center; justify-content:center; overflow-wrap:anywhere;
+  }
+  .find-seat small{ font-size:.58rem; text-transform:uppercase; letter-spacing:.05em; font-weight:600; opacity:.9; }
+  .find-main{ flex:1; min-width:0; }
+  .find-top{ display:flex; justify-content:space-between; gap:8px; }
+  .find-name{ font-weight:700; overflow-wrap:anywhere; }
+  .find-amt{ font-weight:700; white-space:nowrap; }
+  .find-amt.is-paid{ color:var(--good); } .find-amt.is-unpaid{ color:var(--red); } .find-amt.is-sent{ color:#2b6ea8; }
+  .find-sub{ font-size:.8rem; color:var(--muted); margin-top:2px; }
   .reprint-btn{ background:none; border:none; color:var(--muted); cursor:pointer; font-size:.95rem; padding:2px 6px; }
   .reprint-btn:hover{color:var(--red);}
   .pk-fare-cell{ display:flex; align-items:center; gap:6px; white-space:nowrap; }
@@ -1173,15 +1192,13 @@
     <span class="top-bus-label">Showing</span>
     <div class="bus-chips" id="topBusRow"></div>
   </div>
+  <div class="pk-free-seats top-free-seats" id="topFreeSeats"></div>
 
   <div class="active-bus-banner" id="activeBusBanner"></div>
 
   <div class="layout">
     <div class="panel entry-panel">
       <h2>Issue a Ticket</h2>
-      <div class="free-seats-row" id="freeSeatsRow">
-        <div class="pk-free-seats" id="freeSeatsStrip"></div>
-      </div>
       <div class="bus-switch-row">
         <label class="bus-select-label">Selling for
           <select id="busSelect"></select>
@@ -1201,6 +1218,9 @@
           <input id="busFare" type="number" min="0" step="1" placeholder="Set today's fare">
         </label>
         <span class="capacity-hint" id="busFareHint"></span>
+      </div>
+      <div class="free-seats-row" id="freeSeatsRow">
+        <div class="pk-free-seats" id="freeSeatsStrip"></div>
       </div>
       <form id="ticketForm">
         <label>Passenger name
@@ -2962,6 +2982,13 @@
   // One tappable "Free seats: ..." line — shared by Issue a Ticket and
   // Pickup points so both always read the same.
   function freeSeatLineHtml(day, slot, label, expanded){
+    if(isGuest()){
+      // Until the Sheet has answered, every seat would wrongly look free.
+      var state = getCacheEntry(currentRoute, day).state;
+      if(state !== "ready"){
+        return '<button type="button" class="pk-free-line" disabled>' + label + (state === "error" ? "Couldn't load free seats" : 'Loading free seats…') + '</button>';
+      }
+    }
     var free = freeSeatsList(day, slot);
     if(free === null){
       return '<button type="button" class="pk-free-line" disabled>' + label + (isGuest() ? 'Seats not set for this bus' : 'Set capacity to see free seats') + '</button>';
@@ -2975,27 +3002,33 @@
       (hidden > 0 ? ' … (' + hidden + ' more — tap to see all)' : (expanded && free.length > 5 ? ' (tap to collapse)' : ''));
     return '<button type="button" class="pk-free-line" data-slot="' + slot + '">' + escapeHtml(text) + '</button>';
   }
-  // Top of Issue a Ticket: the bus being sold, or one line per bus when the
-  // top "Showing" row is on All buses.
+  // Two places in the ticket area: under the top "Showing" buttons (the bus
+  // pressed there, or one line per bus on All buses), and under the fare box
+  // (always the bus being sold). Display only — nothing is booked from here.
+  var topFreeSeats = document.getElementById("topFreeSeats");
+  var topFreeExpanded = {};
   function refreshFreeSeatsStrip(){
-    if(!freeSeatsStrip) return;
     var day = fDate.value || todayStr();
-    var slots = topBusView === "all"
-      ? ensureBusesForDate(day).map(function(_, i){ return i; })
-      : [getActiveSlot(day)];
-    freeSeatsStrip.innerHTML = slots.map(function(slot){
-      return freeSeatLineHtml(day, slot, ordinalBus(slot + 1) + " — ", !!freeSeatsExpanded[slot]);
+    if(isGuest() && getCacheEntry(currentRoute, day).state === "idle") triggerRemoteFetch(currentRoute, day);
+    var active = getActiveSlot(day);
+    freeSeatsStrip.innerHTML = freeSeatLineHtml(day, active, "", !!freeSeatsExpanded[active]);
+    var only = topSlotFilter();
+    topFreeSeats.innerHTML = ensureBusesForDate(day).map(function(_, slot){
+      if(only !== null && slot !== only) return "";
+      return freeSeatLineHtml(day, slot, ordinalBus(slot + 1) + " — ", !!topFreeExpanded[slot]);
     }).join("");
   }
-  if(freeSeatsStrip){
-    freeSeatsStrip.addEventListener("click", function(e){
-      var btn = e.target.closest ? e.target.closest("button[data-slot]") : null;
+  function wireFreeSeatTap(box, expanded){
+    box.addEventListener("click", function(e){
+      var btn = e.target.closest("button[data-slot]");
       if(!btn) return;
-      var slot = parseInt(btn.getAttribute("data-slot"), 10);
-      freeSeatsExpanded[slot] = !freeSeatsExpanded[slot];
+      var slot = btn.getAttribute("data-slot");
+      expanded()[slot] = !expanded()[slot];
       refreshFreeSeatsStrip();
     });
   }
+  wireFreeSeatTap(freeSeatsStrip, function(){ return freeSeatsExpanded; });
+  wireFreeSeatTap(topFreeSeats, function(){ return topFreeExpanded; });
 
   function busOptionLabel(day, i, plate){
     var cap = getCapacityFor(day, i);
@@ -3900,22 +3933,23 @@
       findModalBody.innerHTML = '<p class="hint">No matches.</p>';
       return;
     }
-    findModalBody.innerHTML =
-      '<div class="table-wrap"><table><thead><tr>' +
-        '<th>Date</th><th>Seat</th><th>Bus</th><th>Name</th><th>Phone</th><th>Fare</th><th>Status</th>' +
-      '</tr></thead><tbody>' +
-      rows.map(function(r){
-        return '<tr>' +
-          '<td>' + fmtDateSlash(r.date) + '</td>' +
-          '<td>' + escapeHtml(r.seat || "—") + '</td>' +
-          '<td>' + ordinalBus((r.busSlot || 0) + 1) + (r.bus ? " (" + escapeHtml(r.bus) + ")" : "") + '</td>' +
-          '<td>' + escapeHtml(r.name || "—") + '</td>' +
-          '<td>' + escapeHtml(r.phone || "—") + '</td>' +
-          '<td>' + (r.fare != null && r.fare !== "" ? fmtMoney(r.fare) : "—") + '</td>' +
-          '<td>' + escapeHtml(r.paidStatus || "—") + '</td>' +
-        '</tr>';
-      }).join("") +
-      '</tbody></table></div>';
+    findModalBody.innerHTML = rows.map(function(r){
+      var hasFare = r.fare != null && r.fare !== "" && Number(r.fare) > 0;
+      var status = r.paidStatus || "";
+      var cls = status === "Sent" ? "is-sent" : (status === "Not paid" ? "is-unpaid" : "is-paid");
+      var amt = (status === "Paid" && hasFare ? "" : status + " ") + (hasFare ? fmtMoney(r.fare) : "");
+      var bus = ordinalBus((r.busSlot || 0) + 1) + (r.bus && r.bus !== "-" ? " (" + r.bus + ")" : "");
+      var phone = r.phone && r.phone !== "-" ? r.phone : "";
+      return '<div class="find-card">' +
+        '<div class="find-seat"><small>Seat</small>' + escapeHtml(String(r.seat || "—")) + '</div>' +
+        '<div class="find-main">' +
+          '<div class="find-top"><span class="find-name">' + escapeHtml(r.name || "—") + '</span>' +
+            '<span class="find-amt ' + cls + '">' + escapeHtml(amt.trim()) + '</span></div>' +
+          '<div class="find-sub"><strong>' + fmtDateSlash(r.date) + '</strong> · ' + escapeHtml(bus) + '</div>' +
+          (phone ? '<div class="find-sub">' + escapeHtml(phone) + '</div>' : '') +
+        '</div>' +
+      '</div>';
+    }).join("");
   }
 
   var findDebounceTimer = null;
@@ -4272,15 +4306,11 @@
     if(val === "all"){ list.forEach(function(_, i){ slots.push(i); }); }
     else { var one = parseInt(val, 10); if(!isNaN(one) && one >= 0 && one < list.length) slots.push(one); }
     var single = val !== "all";
-    var guest = isGuest();
-    var entry = guest ? getCacheEntry(currentRoute, day) : null;
     pickupFreeSeats.innerHTML = slots.map(function(slot){
       var label = single ? "" : ordinalBus(slot + 1) + " — ";
-      if(guest && entry && entry.state !== "ready" && entry.state !== "error"){
-        return '<button type="button" class="pk-free-line" disabled>' + label + 'Loading free seats…</button>';
-      }
       return freeSeatLineHtml(day, slot, label, !!pkFreeExpanded[slot]);
     }).join("");
+    refreshFreeSeatsStrip();
   }
   if(pickupFreeSeats){
     pickupFreeSeats.addEventListener("click", function(e){
